@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket Trip - Register</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page"> <img src="images/logo.png" alt="Pocket Trip Logo" class="top-left-logo">
+
+    <div class="login-wrapper">
+        <div class="login-form-container">
+            <div class="login-content">
+                
+                <h2>Create new account</h2>
+                <p>Join the Pocket Trip community now! 🔥</p>
+                
+                <form id="register-form">
+                    <label for="fullname">Fullname:</label>
+                    <input type="text" id="fullname" name="fullname" placeholder="Your fullname" required>
+
+                    <label for="username">Username:</label>
+                    <input type="text" id="username" name="username" placeholder="Your username" required>
+                    
+                    <label for="email">Email:</label>
+                    <input type="email" id="email" name="email" placeholder="Your Email" required>
+
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" placeholder="Your password" required>
+
+                    <label for="confirm_password">Confirm password:</label>
+                    <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm your password" required>
+                    
+                    <button type="submit" id="register-button">Sign up</button>
+                </form>
+                
+                <p id="msg"></p> <p class="signup-link">
+                    Already have an account? <a href="login.html">Login now</a>
+                </p>
+            </div>
+        </div>
+
+        <div class="login-image-container" style="background-image: url('images/login-background.jpg');">
+        </div>
+
+    </div>
+
+    <script src="register.js"></script>
+</body>
+</html>

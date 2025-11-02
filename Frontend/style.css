@@ -1,0 +1,175 @@
+/* Xóa các rule cũ cho .login-page và .login-page .container */
+
+body.login-page {
+    /* Thiết lập lại body để không căn giữa nữa */
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #333;
+    line-height: 1.6;
+}
+
+.login-wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* Cột Form bên trái */
+.login-form-container {
+    flex: 1; /* Chiếm 50% chiều rộng */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 40px;
+    background-color: #ffffff;
+}
+
+.login-content {
+    width: 100%;
+    max-width: 400px; /* Giới hạn độ rộng của form */
+}
+
+.login-content h2 {
+    color: #0056b3;
+    border-bottom: none; /* Bỏ gạch chân từ style cũ */
+    padding-bottom: 0;
+    margin-bottom: 10px;
+    font-size: 2rem;
+}
+
+.login-content p {
+    margin-bottom: 30px;
+    color: #555;
+}
+
+/* Cột Hình ảnh bên phải */
+.login-image-container {
+    flex: 1;
+    background-image: url('images/login-background.jpg'); 
+    background-size: cover;
+    background-position: center;
+}
+
+/* Cập nhật style cho form */
+#login-form label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+#login-form input[type="text"] {
+    width: 100%; /* Kéo dài toàn bộ */
+    max-width: none; /* Bỏ giới hạn max-width cũ */
+    box-sizing: border-box; /* Quan trọng để padding không làm vỡ layout */
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    margin-bottom: 20px;
+    font-size: 1rem;
+}
+#login-form input[type="text"]:focus, 
+#login-form input[type="password"]:focus {
+    box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
+}
+
+
+#login-form input[type="password"] {
+    width: 100%; /* Kéo dài toàn bộ */
+    max-width: none; /* Bỏ giới hạn max-width cũ */
+    box-sizing: border-box; /* Quan trọng để padding không làm vỡ layout */
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    margin-bottom: 2px;
+    font-size: 1rem;
+}
+
+#login-form button[type="submit"] {
+    width: 100%; /* Kéo dài toàn bộ */
+    padding: 12px 15px;
+    font-size: 1.1rem;
+    border-radius: 4px;
+    margin-top: 10px;
+    border: 0;
+    background-color:#007bff;
+    color: beige;
+}
+
+#login-form button[type="submit"]:hover{
+    background-color: #0056b3;
+    color: #ffffff;
+} 
+
+#msg {
+    color: red;
+    margin-top: 15px;
+}
+/* Signup link CSS */
+.signup-link {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.signup-link a {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.signup-link a:hover {
+    text-decoration: underline;
+}
+
+/* Logp CSS */
+.top-left-logo {
+    position: absolute;   /* Định vị tuyệt đối */
+          /* Cách lề trên 20px */
+    left: 20px;         /* Cách lề trái 20px */
+    max-width: 150px;   /* Giảm kích thước logo cho phù hợp ở góc */
+    height: auto;
+    z-index: 100;       /* Đảm bảo logo nổi lên trên */
+}
+
+/* --- Thêm vào cuối file style.css --- */
+
+/* Áp dụng style cho các trường của form ĐĂNG KÝ */
+#register-form label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+#register-form input[type="text"],
+#register-form input[type="email"],
+#register-form input[type="password"] {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    margin-bottom: 15px; /* Thống nhất khoảng cách */
+    font-size: 1rem;
+}
+
+#register-form input[type="text"]:focus,
+#register-form input[type="email"]:focus,
+#register-form input[type="password"]:focus {
+     box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
+}
+
+#register-form button[type="submit"] {
+    width: 100%;
+    padding: 12px 15px;
+    font-size: 1.1rem;
+    border-radius: 4px;
+    margin-top: 10px;
+    border: 0;
+    background-color:#007bff;
+    color: beige;
+}
+
+#register-form button[type="submit"]:hover{
+    background-color: #0056b3;
+    color: #ffffff;
+}

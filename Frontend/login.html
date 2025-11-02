@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket Journey - Login</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+    <img src="images/logo.png" alt="Pocket Trip Logo" class="top-left-logo">
+    <div class="login-wrapper">
+        <div class="login-form-container">
+            <div class="login-content">
+                <h2>Pocket Journey</h2>
+                <p>Welcome back! 🎉</p>
+                
+                <form id="login-form">
+                    <label for="username">Email or Username:</label>
+                    <input type="text" id="username" name="username" required>
+                    
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required>
+                    <a class="forgot-pass" href="forgot.html">Forgot password</a>
+                    <button type="submit">Login</button>
+                </form>
+                
+                <p id="msg"></p> <p class="signup-link">
+                    Doesn't have an account ? <a href="register.html">Register now</a>
+                </p>
+            </div>
+        </div>
+
+        <div class="login-image-container">
+        </div>
+
+    </div>
+
+    <script src="login.js"></script>
+</body>
+</html>

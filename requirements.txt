@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+requests
+python-jose[cryptography]
+passlib[bcrypt]
+google-auth
+google-auth-oauthlib
+google-api-python-client
