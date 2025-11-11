@@ -8,6 +8,8 @@ from jose import JWTError, jwt
 gateway = FastAPI(title="API Gateway (BFF)")
 
 AUTH_SERVICE = "http://127.0.0.1:8001"
+MAP_SERVICE = "http://127.0.0.1:8003"
+ITINERARY_SERVICE = "http://127.0.0.1:8004"
 
 gateway.add_middleware(
     CORSMiddleware,
@@ -77,3 +79,73 @@ def bff_register(
         
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service is unreachable.")
+
+# === UC04: Suggest Itinerary ===
+@gateway.post("/bff/suggest-itinerary")
+def bff_suggest_itinerary(
+    duration: float = Form(...),
+    budget: float = Form(...),
+    current_user: dict = Depends(get_current_user) # <- Bắt buộc đăng nhập
+):
+    """
+    Nhận yêu cầu gợi ý lộ trình từ frontend,
+    xác thực người dùng, và gọi đến Itinerary Service (Port 8003).
+    """
+
+    # In log để biết ai đang yêu cầu
+    print(f"Gateway: User '{current_user['username']}' yêu cầu gợi ý lộ trình.")
+
+    # Chuẩn bị dữ liệu để gửi đi
+    payload = {
+        "duration": duration,
+        "budget": budget
+    }
+
+    try:
+        # Gọi đến Itinerary Service
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/suggest", 
+            data=payload
+        )
+
+        # Xử lý nếu service nghiệp vụ (8003) trả về lỗi
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+
+        # Trả kết quả (danh sách địa điểm) về cho frontend
+        return res.json()
+
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8003) không hoạt động.")
+
+# === (MỚI) UC03: Search Destination ===
+@gateway.post("/bff/search-destination")
+def bff_search_destination(
+    query: str = Form(...),
+    current_user: dict = Depends(get_current_user) # <- Bắt buộc đăng nhập
+):
+    """
+    Nhận yêu cầu tìm kiếm từ frontend (UC03),
+    xác thực người dùng, và gọi đến Itinerary Service (Port 8004)
+    để thực hiện logic Caching.
+   
+    """
+    
+    print(f"Gateway: User '{current_user['username']}' đang tìm kiếm: {query}")
+    
+    payload = { "query": query }
+    
+    try:
+        # Gọi đến Itinerary Service (endpoint /itinerary/search)
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/search", # Gọi port 8004
+            data=payload
+        )
+        
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        
+        return res.json()
+        
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")

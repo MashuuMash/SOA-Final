@@ -44,7 +44,7 @@ def send_email_gmail(to_email: str, subject: str, body: str):
         message = EmailMessage()
         message.add_alternative(body, subtype='html')
         message["To"] = to_email
-        message["From"] = "Tuition Payment <duykhang2005htp@gmail.com>"
+        message["From"] = "Pocket Trip - Your best travel partner <duykhang2005htp@gmail.com>"
         message["Subject"] = subject
 
         encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode()

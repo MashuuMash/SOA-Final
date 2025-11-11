@@ -5,52 +5,104 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Trang chủ - Pocket Trip</title>
     <link rel="stylesheet" href="style.css">
-    <style>
-        /* CSS đơn giản cho trang chính */
-        .main-container {
-            padding: 40px;
-            max-width: 1200px;
-            margin: auto;
-        }
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 2px solid #f0f0f0;
-            padding-bottom: 20px;
-        }
-        .header h1 {
-            color: #333;
-            margin: 0;
-            border: none;
-        }
-        #logout-btn {
-            background-color: #dc3545;
-            color: white;
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: bold;
-        }
-        #logout-btn:hover {
-            background-color: #c82333;
-        }
-    </style>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
 <body>
-    <img src="images/logo.png" alt="Pocket Trip Logo" class="top-left-logo">
+
+    <nav class="main-nav">
+        <div class="nav-left">
+            <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
+            <ul class="nav-links">
+                <li><a href="index.html" class="active">Trang chủ</a></li>
+                <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
+                <li><a href="#">Tìm bạn đồng hành</a></li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="user-menu">
+                <span id="user-fullname"></span>
+                <button id="logout-btn"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
+            </div>
+        </div>
+    </nav>
 
     <div class="main-container">
-        <div class="header">
-            <h1>Chào mừng <span id="user-fullname"></span>!</h1>
-            <button id="logout-btn">Đăng xuất</button>
-        </div>
+
+        <form class="search-section" id="search-form">
+            <input type="text" id="search-query-input" placeholder="Tìm kiếm địa danh (ví dụ: Dinh Độc Lập)...">
+            <button type="submit"><i class="fas fa-search"></i></button>
+        </form>
         
-        <div class="content" style="margin-top: 30px;">
-            <p>Đây là trang chính của Pocket Trip.</p>
-            <p>Các chức năng sẽ được phát triển tại đây.</p>
+        <section class="suggestion-hero">
+            <h2>Tìm lộ trình nhanh cho bạn!</h2>
+            <form id="suggestion-form" class="suggestion-form">
+                <div class="form-group">
+                    <label for="duration">Bạn rảnh bao lâu?</label>
+                    <select id="duration" name="duration">
+                        <option value="4h">4 giờ (nửa ngày)</option>
+                        <option value="8h">8 giờ (một ngày)</option>
+                        <option value="2h">2 giờ (ngắn)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="budget">Ngân sách dự kiến?</label>
+                    <input type="number" id="budget" name="budget" placeholder="Ví dụ: 200000" step="50000">
+                </div>
+                <button type="submit" class="cta-button">Gợi ý cho tôi!</button>
+            </form>
+        </section>
+
+        <div class="dashboard-container">
+            
+            <div class="main-content">
+                <h3>Khám phá lộ trình từ cộng đồng (UC06)</h3>
+                
+                <article class="itinerary-card">
+                    <h4>Một ngày dạo quanh Quận 1</h4>
+                    <p>Khám phá Dinh Độc Lập, Bảo tàng Chứng tích Chiến tranh và kết thúc ở Bún đậu hẻm...</p>
+                    <div class="card-footer">
+                        <span><i class="fas fa-user"></i> Trần Thị B</span>
+                        <span><i class="fas fa-dollar-sign"></i> 160.000 VNĐ</span>
+                        <span><i class="fas fa-clock"></i> 4.5 giờ</span>
+                    </div>
+                </article>
+
+                <article class="itinerary-card">
+                    <h4>Chiều chill ở Quận 2</h4>
+                    <p>Check-in ở khu Thảo Điền, uống cà phê và ngắm hoàng hôn sông Sài Gòn...</p>
+                    <div class="card-footer">
+                        <span><i class="fas fa-user"></i> Nguyễn Văn A</span>
+                        <span><i class="fas fa-dollar-sign"></i> 300.000 VNĐ</span>
+                        <span><i class="fas fa-clock"></i> 3.0 giờ</span>
+                    </div>
+                </article>
+            </div>
+
+            <aside class="sidebar">
+                <div class="sidebar-widget">
+                    <h4>Lộ trình đã lưu của tôi (UC07)</h4>
+                    <ul class="widget-list">
+                        <li><a href="#">Food tour chợ Bến Thành</a></li>
+                        <li><a href="#">Chụp ảnh đêm Sài Gòn</a></li>
+                    </ul>
+                </div>
+
+                <div class="sidebar-widget">
+                    <h4>Tìm bạn đồng hành (UC08)</h4>
+                    <ul class="widget-list">
+                        <li>
+                            <a href="#">[Đang mở] Nhóm đi Vũng Tàu cuối tuần</a>
+                            <span class="group-meta">Chủ nhóm: Lê Văn C</span>
+                        </li>
+                        <li>
+                            <a href="#">[Đang mở] Tìm bạn nữ ghép đi Đà Lạt</a>
+                            <span class="group-meta">Chủ nhóm: Trần Thị B</span>
+                        </li>
+                    </ul>
+                </div>
+            </aside>
+
         </div>
     </div>
 

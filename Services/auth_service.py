@@ -10,7 +10,7 @@ auth_app = FastAPI(title="Auth Service")
 
 # --- 2. Định nghĩa URL của Mail Service ---
 # (Đúng như service giữa kỳ của ông)
-MAIL_SERVICE_URL = "http://127.0.0.1:8005/send-mail" 
+MAIL_SERVICE_URL = "http://127.0.0.1:8002/send-mail"
 
 auth_app.add_middleware(
     CORSMiddleware,

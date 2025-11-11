@@ -1,4 +1,4 @@
-/* Xóa các rule cũ cho .login-page và .login-page .container */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700&display=swap');
 
 body.login-page {
     /* Thiết lập lại body để không căn giữa nữa */
@@ -120,15 +120,6 @@ body.login-page {
     text-decoration: underline;
 }
 
-/* Logp CSS */
-.top-left-logo {
-    position: absolute;   /* Định vị tuyệt đối */
-          /* Cách lề trên 20px */
-    left: 20px;         /* Cách lề trái 20px */
-    max-width: 150px;   /* Giảm kích thước logo cho phù hợp ở góc */
-    height: auto;
-    z-index: 100;       /* Đảm bảo logo nổi lên trên */
-}
 
 /* --- Thêm vào cuối file style.css --- */
 
@@ -172,4 +163,365 @@ body.login-page {
 #register-form button[type="submit"]:hover{
     background-color: #0056b3;
     color: #ffffff;
+}
+
+/*index*/
+/* --- Thêm vào cuối file style.css --- */
+.main-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 40px;
+    background-color: #ffffff;
+    border-bottom: 2px solid #f0f0f0;
+    height: 70px;
+}
+
+
+.main-nav .nav-left {
+    display: flex;
+    align-items: baseline;
+}
+
+.main-nav .nav-links {
+    list-style: none;
+    display: flex;
+    margin: 0;
+    padding: 0;
+}
+
+.main-nav .nav-links li {
+    margin-left: 20px;
+}
+
+.main-nav .nav-links a {
+    text-decoration: none;
+    color: #555;
+    font-weight: bold;
+    padding: 10px;
+    border-radius: 4px;
+    transition: background-color 0.3s;
+}
+
+.main-nav .nav-links a:hover,
+.main-nav .nav-links a.active {
+    background-color: #f0f0f0;
+    color: #007bff;
+}
+
+.main-nav .nav-right {
+    display: flex;
+    align-items: center;
+}
+
+.user-menu {
+    display: flex;
+    align-items: center;
+}
+
+.user-menu #user-fullname {
+    font-weight: bold;
+    margin-right: 15px;
+}
+
+/* Tinh chỉnh lại nút đăng xuất */
+#logout-btn {
+    background-color: #dc3545;
+    color: white;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+#logout-btn:hover {
+    background-color: #c82333;
+}
+
+/* 2. Container chính */
+/* Cập nhật lại .main-container từ file cũ của bạn */
+.main-container {
+    padding: 30px 40px;
+    max-width: 1400px;
+    margin: auto;
+}
+
+/* 3. Khu vực Gợi ý (Hero) - UC04 */
+.suggestion-hero {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 30px;
+    margin-bottom: 30px;
+}
+
+.suggestion-hero h2 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: #0056b3;
+}
+
+.suggestion-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+}
+
+.form-group {
+    flex: 1;
+}
+
+.form-group label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+.form-group select,
+.form-group input[type="number"] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 1rem;
+    box-sizing: border-box;
+}
+
+.cta-button {
+    padding: 12px 20px;
+    font-size: 1rem;
+    font-weight: bold;
+    color: #fff;
+    background-color: #007bff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.cta-button:hover {
+    background-color: #0056b3;
+}
+
+/* 4. Khu vực Tìm kiếm - UC03 */
+.search-section {
+    display: flex;
+    margin-bottom: 30px;
+}
+
+.search-section input[type="text"] {
+    flex: 1;
+    padding: 14px;
+    font-size: 1.1rem;
+    border: 1px solid #ccc;
+    border-radius: 4px 0 0 4px;
+}
+
+.search-section button {
+    padding: 0 20px;
+    font-size: 1.1rem;
+    border: none;
+    background-color: #28a745;
+    color: white;
+    cursor: pointer;
+    border-radius: 0 4px 4px 0;
+}
+
+.search-section button:hover {
+    background-color: #218838;
+}
+
+/* 5. Bố cục Dashboard (2 cột) */
+.dashboard-container {
+    display: flex;
+    gap: 30px;
+}
+
+.main-content {
+    flex: 3; /* Chiếm 3/4 không gian */
+}
+
+.sidebar {
+    flex: 1; /* Chiếm 1/4 không gian */
+}
+
+.main-content h3, .sidebar-widget h4 {
+    color: #333;
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 5px;
+    margin-top: 0;
+}
+
+/* 6. Thẻ Lộ trình (Itinerary Card) - UC06 */
+.itinerary-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.itinerary-card h4 {
+    margin-top: 0;
+    font-size: 1.25rem;
+    color: #0056b3;
+}
+
+.itinerary-card p {
+    color: #555;
+}
+
+.card-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    color: #777;
+    margin-top: 15px;
+    border-top: 1px solid #f0f0f0;
+    padding-top: 10px;
+}
+
+.card-footer span {
+    display: flex;
+    align-items: center;
+}
+
+.card-footer .fas {
+    margin-right: 5px;
+    color: #007bff;
+}
+
+/* 7. Cột phụ (Sidebar Widgets) - UC07, UC08 */
+.sidebar-widget {
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.widget-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.widget-list li {
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #ccc;
+    padding-bottom: 10px;
+}
+.widget-list li:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+.widget-list a {
+    text-decoration: none;
+    color: #0056b3;
+    font-weight: 600;
+}
+.widget-list a:hover {
+    text-decoration: underline;
+}
+.group-meta {
+    display: block;
+    font-size: 0.85rem;
+    color: #666;
+    margin-top: 4px;
+}
+
+/* 8. Responsive (Cơ bản) */
+@media (max-width: 992px) {
+    .dashboard-container {
+        flex-direction: column;
+    }
+    .suggestion-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+@media (max-width: 768px) {
+    .main-nav {
+        padding: 0 20px;
+    }
+    .main-nav .nav-links {
+        display: none; /* Ẩn link trên di động (cần menu burger) */
+    }
+    .main-container {
+        padding: 20px;
+    }
+    .card-footer {
+        flex-direction: column;
+        gap: 5px;
+        align-items: flex-start;
+    }
+}
+
+/* Áp dụng style cho các trường của form Quên mật khẩu */
+#forgot-form label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+#forgot-form input[type="email"] {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    margin-bottom: 15px; /* Thống nhất khoảng cách */
+    font-size: 1rem;
+}
+
+#forgot-form input[type="email"]:focus {
+     box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
+}
+
+#forgot-form button[type="submit"] {
+    width: 100%;
+    padding: 12px 15px;
+    font-size: 1.1rem;
+    border-radius: 4px;
+    margin-top: 10px;
+    border: 0;
+    background-color:#007bff;
+    color: beige;
+}
+
+#forgot-form button[type="submit"]:hover{
+    background-color: #0056b3;
+    color: #ffffff;
+}
+
+/* --- Kiểu Logo Chữ Mới --- */
+
+/* 1. Kiểu chữ chung cho logo */
+.logo-text {
+    font-family: 'Nunito', sans-serif; /* Áp dụng phông chữ Nunito */
+    font-weight: 700;
+    color: #0056b3; /* Màu xanh đậm cho nhất quán */
+    text-decoration: none;
+    margin: 0;
+    padding: 0;
+}
+
+.logo-text-corner {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    font-size: 1.8rem;
+    z-index: 100;
+}
+
+/* 3. Kiểu cho logo ở trang Index (trong thanh nav) */
+.logo-text-nav {
+    font-size: 1.8rem;
+    margin: 0 20px 0 0;
 }
