@@ -35,21 +35,55 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
+   // --- ĐOẠN CODE MỚI (NÂNG CẤP AVATAR) ---
+// --- (ĐÃ NÂNG CẤP) Xử lý Avatar và Menu Dropdown ---
+    let user = null; 
     try {
-        const user = JSON.parse(userInfoString);
-        document.getElementById("user-fullname").textContent = user.fullname;
+        user = JSON.parse(userInfoString);
+        
+        // Logic Avatar (UC02)
+        const avatarImg = document.getElementById("nav-avatar");
+        if (avatarImg) {
+            if (user.avatar_url) {
+                avatarImg.src = user.avatar_url; // Dùng ảnh của user
+            } else {
+                avatarImg.src = "images/default-avatar.png"; // Dùng ảnh mặc định
+            }
+        }
+
     } catch (e) {
         handleAutoLogout();
         return;
     }
+    
+    // (MỚI) Gắn sự kiện Click cho Avatar
+    const avatar = document.getElementById("nav-avatar");
+    const dropdownMenu = document.getElementById("nav-dropdown-menu");
+    
+    if(avatar && dropdownMenu) {
+        avatar.addEventListener("click", (event) => {
+            event.stopPropagation(); // Ngăn click lan ra window
+            dropdownMenu.classList.toggle("open"); // Hiển thị/ẩn menu
+        });
+    }
 
-    // 2. Gắn sự kiện Đăng xuất
-    document.getElementById("logout-btn").addEventListener("click", () => {
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("user_info");
-        alert("Đăng xuất thành công!");
-        window.location.href = "login.html";
+    // (MỚI) Gắn sự kiện Click-outside (click ra ngoài)
+    window.addEventListener("click", () => {
+        if (dropdownMenu && dropdownMenu.classList.contains("open")) {
+            dropdownMenu.classList.remove("open"); // Đóng menu
+        }
     });
+
+    // (MỚI) Gắn sự kiện Đăng xuất (nút giờ nằm trong dropdown)
+    const logoutBtn = document.getElementById("logout-btn");
+    if (logoutBtn) {
+        logoutBtn.addEventListener("click", () => {
+            localStorage.removeItem("access_token");
+            localStorage.removeItem("user_info");
+            alert("Đăng xuất thành công!");
+            window.location.href = "login.html"; //
+        });
+    }
 
     // 3. Lấy ID từ URL
     const urlParams = new URLSearchParams(window.location.search);

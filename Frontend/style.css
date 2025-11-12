@@ -224,21 +224,6 @@ body.login-page {
     margin-right: 15px;
 }
 
-/* Tinh chỉnh lại nút đăng xuất */
-#logout-btn {
-    background-color: #dc3545;
-    color: white;
-    padding: 8px 12px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9rem;
-    font-weight: bold;
-}
-
-#logout-btn:hover {
-    background-color: #c82333;
-}
 
 /* 2. Container chính */
 /* Cập nhật lại .main-container từ file cũ của bạn */
@@ -651,3 +636,243 @@ body.login-page {
     background-color: #0056b3;
 }
 #detail-msg { margin-top: 15px; }
+
+/* --- Thêm vào cuối file style.css --- */
+/* --- Thêm vào cuối file style.css --- */
+
+/* (MỚI) CSS cho Avatar Dropdown (Click-based) */
+.user-menu {
+    position: relative; /* Cho phép menu định vị */
+    display: flex;
+    align-items: center;
+}
+.nav-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #ddd;
+    cursor: pointer; /* Biến thành nút bấm */
+    transition: border-color 0.2s;
+}
+.nav-avatar:hover {
+    border-color: #007bff;
+}
+
+/* (MỚI) Menu thả xuống */
+.nav-dropdown {
+    position: absolute;
+    top: 55px; /* Nằm ngay dưới avatar */
+    right: 0;
+    width: 200px;
+    background-color: #ffffff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    z-index: 1000;
+    overflow: hidden; /* Để bo góc các item bên trong */
+
+    /* Ẩn menu mặc định */
+    display: none; 
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 0.2s, transform 0.2s;
+}
+
+/* (MỚI) Lớp .open do JS thêm vào để hiển thị menu */
+.nav-dropdown.open {
+    display: block;
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* (MỚI) Các mục trong menu */
+.dropdown-item {
+    display: block;
+    width: 100%;
+    padding: 12px 15px;
+    font-size: 1rem;
+    font-weight: bold;
+    text-decoration: none;
+    color: #333;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+}
+.dropdown-item i {
+    margin-right: 10px;
+    width: 20px;
+    text-align: center;
+}
+.dropdown-item:hover {
+    background-color: #f8f9fa;
+}
+
+/* (MỚI) Tùy chỉnh nút Đăng xuất */
+#logout-btn.dropdown-item {
+    color: #dc3545; /* Màu đỏ */
+    border-top: 1px solid #f0f0f0; /* Tách biệt với các link khác */
+}
+#logout-btn.dropdown-item:hover {
+    background-color: #fdf2f2;
+}
+
+/* Ẩn tên người dùng (nếu còn) */
+.user-menu #user-fullname {
+    display: none;
+}
+
+/* CSS cho trang profile.html (Giữ nguyên) */
+.profile-page h2 {
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 5px;
+}
+.profile-form {
+    max-width: 600px;
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 30px;
+}
+.profile-form .form-group {
+    margin-bottom: 15px;
+}
+.profile-form .form-group label {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+.profile-form input[type="text"],
+.profile-form input[type="email"],
+.profile-form textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 1rem;
+    box-sizing: border-box;
+}
+.profile-form input[disabled] {
+    background-color: #eee;
+    cursor: not-allowed;
+}
+.profile-form textarea {
+    min-height: 100px;
+}
+.profile-hr {
+    margin: 30px 0;
+    border: 0;
+    border-top: 1px solid #ddd;
+}
+.saved-itineraries #saved-list-container .itinerary-card {
+    padding: 15px;
+}
+#profile-msg {
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+/* --- BỔ SUNG CHO TRANG PROFILE.HTML (VIEW MỚI) --- */
+
+.profile-view-container {
+    display: flex;
+    gap: 30px;
+}
+.profile-view-left {
+    flex: 1;
+    max-width: 300px;
+}
+.profile-view-right {
+    flex: 3;
+}
+
+/* Box bo tròn cho avatar */
+.profile-view-avatar {
+    width: 100%;
+    padding-top: 100%; /* Tạo tỷ lệ 1:1 (hình vuông) */
+    border-radius: 50%; /* Bo thành hình tròn */
+    background-size: cover;
+    background-position: center;
+    background-color: #eee; /* Màu nền chờ */
+    border: 5px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+}
+
+/* Tiêu đề (Tên + username) */
+.profile-view-header {
+    display: flex;
+    gap: 15px;
+    align-items: baseline; /* Căn theo baseline chữ */
+    margin-bottom: 20px;
+}
+.profile-view-header h2 {
+    margin: 0;
+    border: none; /* Bỏ gạch chân của h2 cũ */
+    padding: 0;
+    font-size: 2rem;
+}
+.profile-view-header .text-muted {
+    font-size: 1.2rem;
+    color: #6c757d;
+}
+
+/* Box chung (Giới thiệu, Liên hệ) */
+.profile-view-box {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+.profile-view-box h3 {
+    margin-top: 0;
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 5px;
+}
+
+/* Danh sách liên hệ */
+.contact-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.contact-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 0.95rem;
+    word-break: break-all; /* Tránh vỡ layout nếu email dài */
+}
+.contact-list li .fas {
+    color: #007bff;
+    width: 20px;
+    text-align: center;
+}
+.contact-list .placeholder {
+    color: #888;
+    font-style: italic;
+}
+
+/* Nút chỉnh sửa */
+.profile-view-edit-btn {
+    display: none; /* Ẩn mặc định, JS sẽ hiện ra */
+    width: 100%;
+    text-align: center;
+    margin-bottom: 20px;
+}
+.profile-view-edit-btn .fas {
+    margin-right: 8px;
+}
+
+/* Danh sách lộ trình đã tạo */
+.itineraries-list h3 {
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 5px;
+}
+
+/* Thêm icon public/private */
+.itinerary-card .card-footer .fas {
+    color: #6c757d; /* Màu xám cho icon */
+}

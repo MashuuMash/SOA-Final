@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chỉnh sửa Hồ sơ - Pocket Trip</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    </head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-left">
+            <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
+            <ul class="nav-links">
+                <li><a href="index.html">Trang chủ</a></li>
+                <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
+                <li><a href="#">Tìm bạn đồng hành</a></li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="user-menu" id="user-menu-container">
+                <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
+                
+                <div class="nav-dropdown" id="nav-dropdown-menu">
+                    <a href="profile.html" class="dropdown-item">
+                        <i class="fas fa-user"></i> Trang cá nhân
+                    </a>
+                    <button id="logout-btn" class="dropdown-item">
+                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container profile-page">
+        
+        <h2>Quản lý hồ sơ (UC02)</h2>
+        <p id="profile-msg"></p>
+        
+        <form id="profile-form" class="profile-form">
+            <div class="form-group">
+                <label for="fullname">Họ và tên</label>
+                <input type="text" id="fullname" name="fullname" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="username">Username (Không thể đổi)</label>
+                <input type="text" id="username" name="username" disabled>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="phone">Số điện thoại</label>
+                <input type="text" id="phone" name="phone" placeholder="Số điện thoại của bạn (tùy chọn)">
+            </div>
+            
+            <div class="form-group">
+                <label for="about_me">Giới thiệu bản thân</label>
+                <textarea id="about_me" name="about_me" placeholder="Nói gì đó về bạn..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="avatar_url">Link Ảnh đại diện</label>
+                <input type="text" id="avatar_url" name="avatar_url" placeholder="https://.../image.png">
+            </div>
+
+            <hr>
+            <h4>Cài đặt hiển thị:</h4>
+            
+            <div class="form-group-checkbox">
+                <input type="checkbox" id="is_email_visible" name="is_email_visible">
+                <label for="is_email_visible">Cho phép người khác thấy email của bạn</label>
+            </div>
+            
+            <div class="form-group-checkbox">
+                <input type="checkbox" id="is_phone_visible" name="is_phone_visible">
+                <label for="is_phone_visible">Cho phép người khác thấy số điện thoại của bạn</label>
+            </div>
+
+            <button type="submit" class="cta-button" id="update-profile-btn">Cập nhật hồ sơ</button>
+        </form>
+
+        <hr class="profile-hr">
+
+        <div class="saved-itineraries">
+            <h3>Lộ trình đã lưu của tôi (UC07)</h3>
+            <div id="saved-list-container">
+                </div>
+        </div>
+        
+    </div>
+
+    <script src="edit_profile.js"></script>
+</body>
+</html>

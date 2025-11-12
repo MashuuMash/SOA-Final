@@ -96,9 +96,17 @@
             </ul>
         </div>
         <div class="nav-right">
-            <div class="user-menu">
-                <span id="user-fullname"></span>
-                <button id="logout-btn"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
+            <div class="user-menu" id="user-menu-container">
+                <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
+                
+                <div class="nav-dropdown" id="nav-dropdown-menu">
+                    <a href="profile.html" class="dropdown-item">
+                        <i class="fas fa-user"></i> Trang cá nhân
+                    </a>
+                    <button id="logout-btn" class="dropdown-item">
+                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                    </button>
+                </div>
             </div>
         </div>
     </nav>

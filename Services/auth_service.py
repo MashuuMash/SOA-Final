@@ -1,15 +1,18 @@
-from fastapi import FastAPI, Form, HTTPException
+from fastapi import FastAPI, Form, HTTPException, Query
 import mysql.connector
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from jose import JWTError, jwt
 from datetime import datetime, timedelta, timezone
 import time
-import requests # <-- 1. Thêm import này
+import requests 
+from pydantic import BaseModel # (MỚI)
+from typing import Optional # (MỚI)
+import json # (MỚI)
+import decimal # (MỚI)
 
 auth_app = FastAPI(title="Auth Service")
 
-# --- 2. Định nghĩa URL của Mail Service ---
-# (Đúng như service giữa kỳ của ông)
 MAIL_SERVICE_URL = "http://127.0.0.1:8002/send-mail"
 
 auth_app.add_middleware(
@@ -25,8 +28,26 @@ def get_db_connection():
         host="localhost",
         user="root",
         password="",
-        database="travel_db" # <-- Đã trỏ đúng CSDL của dự án Final
+        database="travel_db" 
     )
+
+# --- (MỚI) JSON Converter (để xử lý datetime, decimal) ---
+def json_converter(o):
+    if isinstance(o, decimal.Decimal):
+        return float(o)
+    if isinstance(o, datetime):
+        return o.isoformat() 
+    raise TypeError
+
+# --- (MỚI) Pydantic model cho việc CẬP NHẬT Profile ---
+class ProfileUpdatePayload(BaseModel):
+    fullname: str
+    email: str
+    phone: Optional[str] = None
+    about_me: Optional[str] = None
+    avatar_url: Optional[str] = None
+    is_email_visible: bool
+    is_phone_visible: bool
 
 
 SECRET_KEY = "this-is-SOA-121-Super-Secret-Key" 
@@ -48,13 +69,8 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-# --- 3. Hàm gọi Mail Service (thay thế smtplib) ---
 def send_registration_email_service(to_email: str, fullname: str):
-    """
-    Gửi email chào mừng bằng cách gọi đến Mail Service (Port 8005).
-    """
     try:
-        # Nội dung email
         subject = "Chào mừng bạn đến với Pocket Trip!"
         body = f"""
         <!DOCTYPE html>
@@ -70,34 +86,25 @@ def send_registration_email_service(to_email: str, fullname: str):
         </body>
         </html>
         """
-        
-        # Tạo payload dạng Form data, giống hệt cách otp_service đã gọi
-        email_data = {
-            "to_email": to_email,
-            "subject": subject,
-            "body": body
-        }
-
-        # Gửi request đến service mail
+        email_data = { "to_email": to_email, "subject": subject, "body": body }
         res = requests.post(MAIL_SERVICE_URL, data=email_data, timeout=5)
         
         if res.status_code == 200:
             print(f"AuthService: Da gui yeu cau email den MailService cho: {to_email}")
         else:
             print(f"!!! LOI MAIL SERVICE: Service tra ve ma {res.status_code}. Response: {res.text}")
-
     except requests.RequestException as e:
-        # Nếu service mail bị lỗi, không làm hỏng flow đăng ký
         print(f"!!! LOI GUI EMAIL: Khong the ket noi den Mail Service ({MAIL_SERVICE_URL}). Loi: {e}")
 
-# ---------------- Login (Giữ nguyên) ----------------
+# ---------------- Login ----------------
 @auth_app.post("/auth/login")
 def login(username: str = Form(...), password: str = Form(...)):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     
     query = """
-        SELECT id, username, email, fullname, role, avatar_url 
+        SELECT id, username, email, fullname, role, avatar_url, 
+               about_me, phone, is_phone_visible, is_email_visible
         FROM users 
         WHERE (username = %s OR email = %s) AND password_hash = SHA2(%s, 256)
     """
@@ -120,12 +127,12 @@ def login(username: str = Form(...), password: str = Form(...)):
         
         access_token = create_access_token(data=token_data, expires_delta=expires)
         
-        return {
+        return JSONResponse(content={
             "status": "success", 
             "access_token": access_token, 
             "token_type": "bearer",
-            "user": user
-        }
+            "user": json.loads(json.dumps(user, default=json_converter)) # (MỚI) Dùng converter
+        })
     else:
         raise HTTPException(
             status_code=401, 
@@ -133,7 +140,7 @@ def login(username: str = Form(...), password: str = Form(...)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-# --- 4. Endpoint Đăng Ký (Mới) ---
+# ---------------- Register ----------------
 @auth_app.post("/auth/register")
 def register(
     fullname: str = Form(...),
@@ -144,7 +151,6 @@ def register(
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     
-    # 1. Kiểm tra xem username hoặc email đã tồn tại chưa
     query_check = "SELECT id FROM users WHERE username = %s OR email = %s"
     cursor.execute(query_check, (username, email))
     existing_user = cursor.fetchone()
@@ -157,7 +163,6 @@ def register(
             detail="Tên đăng nhập hoặc Email đã tồn tại."
         )
         
-    # 2. Nếu chưa tồn tại, thêm người dùng mới
     query_insert = """
         INSERT INTO users (fullname, username, email, password_hash)
         VALUES (%s, %s, %s, SHA2(%s, 256))
@@ -165,9 +170,6 @@ def register(
     try:
         cursor.execute(query_insert, (fullname, username, email, password))
         conn.commit()
-        
-        # 3. GỌI HÀM GỬI EMAIL MỚI
-        # (Chạy nền, không làm gián đoạn nếu lỗi)
         send_registration_email_service(to_email=email, fullname=fullname)
         
         return {
@@ -179,6 +181,133 @@ def register(
         conn.rollback()
         raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
         
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 1: Lấy hồ sơ của chính mình (cho trang edit_profile.js) ===
+@auth_app.get("/auth/profile")
+def get_my_profile(user_id: int = Query(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    # Lấy TẤT CẢ thông tin để điền vào form edit
+    query = """
+        SELECT id, username, email, fullname, role, avatar_url, 
+               about_me, phone, is_phone_visible, is_email_visible
+        FROM users 
+        WHERE id = %s
+    """
+    try:
+        cursor.execute(query, (user_id,))
+        user = cursor.fetchone()
+        if not user:
+            raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+        
+        return JSONResponse(content=json.loads(json.dumps(user, default=json_converter)))
+        
+    except mysql.connector.Error as err:
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 2: Cập nhật hồ sơ của chính mình (cho trang edit_profile.js) ===
+@auth_app.post("/auth/profile")
+def update_my_profile(
+    payload: ProfileUpdatePayload,
+    user_id: int = Query(...)
+):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    query = """
+        UPDATE users 
+        SET 
+            fullname = %s, 
+            email = %s, 
+            phone = %s,
+            about_me = %s,
+            avatar_url = %s,
+            is_email_visible = %s,
+            is_phone_visible = %s
+        WHERE id = %s
+    """
+    try:
+        # Kiểm tra xem email mới có bị trùng không (nếu email có thay đổi)
+        check_email_query = "SELECT id FROM users WHERE email = %s AND id != %s"
+        cursor.execute(check_email_query, (payload.email, user_id))
+        if cursor.fetchone():
+            raise HTTPException(status_code=409, detail="Email này đã được sử dụng bởi tài khoản khác.")
+
+        cursor.execute(query, (
+            payload.fullname,
+            payload.email,
+            payload.phone,
+            payload.about_me,
+            payload.avatar_url,
+            payload.is_email_visible,
+            payload.is_phone_visible,
+            user_id
+        ))
+        conn.commit()
+        
+        # Lấy lại thông tin user đã cập nhật để trả về
+        cursor.execute("SELECT id, username, email, fullname, role, avatar_url, about_me, phone, is_phone_visible, is_email_visible FROM users WHERE id = %s", (user_id,))
+        updated_user = cursor.fetchone()
+
+        return JSONResponse(content={
+            "status": "success",
+            "message": "Cập nhật hồ sơ thành công!",
+            "user": json.loads(json.dumps(updated_user, default=json_converter))
+        })
+        
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 3: Lấy hồ sơ CÔNG KHAI của người khác (cho trang profile.js) ===
+@auth_app.get("/auth/user-profile/{username}")
+def get_public_user_profile(username: str):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    # Dùng CASE để chỉ trả về thông tin nếu cờ 'visible' = 1 (True)
+    query = """
+        SELECT 
+            id, 
+            username, 
+            fullname, 
+            avatar_url, 
+            about_me,
+            role,
+            created_at,
+            is_email_visible, 
+            is_phone_visible,
+            CASE 
+                WHEN is_email_visible = 1 THEN email 
+                ELSE NULL 
+            END AS email,
+            CASE 
+                WHEN is_phone_visible = 1 THEN phone 
+                ELSE NULL 
+            END AS phone
+        FROM users 
+        WHERE username = %s
+    """
+    try:
+        cursor.execute(query, (username,))
+        user = cursor.fetchone()
+        if not user:
+            raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+        
+        return JSONResponse(content=json.loads(json.dumps(user, default=json_converter)))
+        
+    except mysql.connector.Error as err:
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
     finally:
         cursor.close()
         conn.close()

@@ -111,7 +111,7 @@ def calculate_haversine_distance(lat1, lon1, lat2, lon2):
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return R * c
 
-# --- ENDPOINT 1: UC04 - Suggest Itinerary (Không đổi) ---
+# --- ENDPOINT 1 - Suggest Itinerary ---
 @itinerary_app.post("/itinerary/suggest")
 def suggest_itinerary(duration: float = Form(...), budget: float = Form(...)):
     print(f"ItineraryService (8004): Nhận yêu cầu: duration={duration}, budget={budget}")
@@ -411,6 +411,83 @@ def post_comment(request: PostCommentRequest):
     except mysql.connector.Error as err:
         conn.rollback()
         raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 3: Lấy các lộ trình đã lưu (cho trang edit_profile.js) ===
+@itinerary_app.get("/itinerary/get-saved-itineraries")
+def get_my_saved_itineraries(user_id: int = Query(...)):
+    print(f"ItineraryService (8004): User {user_id} đang lấy danh sách đã lưu.")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor(dictionary=True)
+    
+    try:
+        # Join 3 bảng: saved_itineraries -> itineraries -> users (để lấy tên tác giả)
+        query = """
+            SELECT 
+                i.id, i.name, i.description,
+                u.fullname AS author_name 
+            FROM saved_itineraries si
+            JOIN itineraries i ON si.itinerary_id = i.id
+            JOIN users u ON i.user_id = u.id
+            WHERE si.user_id = %s
+            ORDER BY si.id DESC
+        """
+        cursor.execute(query, (user_id,))
+        itineraries = cursor.fetchall()
+        return JSONResponse(content=json.loads(json.dumps(itineraries, default=json_converter)))
+        
+    except mysql.connector.Error as err:
+        print(f"Lỗi truy vấn: {err}")
+        raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 5: Lấy các lộ trình ĐÃ TẠO của 1 user (cho trang profile.js) ===
+@itinerary_app.get("/itinerary/user-created-itineraries/{username}")
+def get_user_created_itineraries(username: str, viewer_id: int = Query(...)):
+    print(f"ItineraryService (8004): User {viewer_id} đang xem lộ trình của {username}.")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor(dictionary=True)
+    
+    try:
+        # 1. Tìm owner_id từ username
+        cursor.execute("SELECT id FROM users WHERE username = %s", (username,))
+        owner = cursor.fetchone()
+        if not owner:
+            raise HTTPException(status_code=404, detail="Không tìm thấy người dùng này.")
+        owner_id = owner['id']
+        
+        # 2. Kiểm tra xem người xem (viewer) có phải là chủ (owner) không
+        is_viewing_self = (owner_id == viewer_id)
+        
+        # 3. Xây dựng câu query
+        base_query = """
+            SELECT id, name, description, is_public, created_at
+            FROM itineraries
+            WHERE user_id = %s
+        """
+        params = [owner_id]
+        
+        if not is_viewing_self:
+            # Nếu là người lạ xem, chỉ hiện các lộ trình public
+            base_query += " AND is_public = 1"
+        
+        base_query += " ORDER BY created_at DESC"
+        
+        cursor.execute(base_query, params)
+        itineraries = cursor.fetchall()
+        return JSONResponse(content=json.loads(json.dumps(itineraries, default=json_converter)))
+        
+    except mysql.connector.Error as err:
+        print(f"Lỗi truy vấn: {err}")
+        raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
     finally:
         cursor.close()
         conn.close()
