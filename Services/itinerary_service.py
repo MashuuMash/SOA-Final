@@ -258,7 +258,7 @@ def find_location(query: str = Form(...)):
         try:
             res = requests.post(f"{MAP_SERVICE_URL}/map/places-search", json={"query": query} ) #
             if res.status_code != 200:
-                raise HTTPException(status_code=404, detail=f"Không tìm thấy địa điểm '{query}' từ Google (Lỗi Billing).")
+                raise HTTPException(status_code=404, detail=f"Không tìm thấy địa điểm '{query}' từ Google.")
             place_data = res.json() 
             query_insert = """
                 INSERT INTO locations 
