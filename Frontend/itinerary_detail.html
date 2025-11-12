@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi tiết Lộ trình - Pocket Trip</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <style>
+        .detail-container {
+            display: flex;
+            gap: 30px;
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 40px;
+        }
+        .detail-timeline { flex: 3; }
+        .detail-sidebar { flex: 2; }
+        
+        #timeline-locations {
+            background-color: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .location-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .location-item-order {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #007bff;
+            margin-right: 15px;
+            width: 30px;
+            text-align: center;
+        }
+        .location-item p { margin: 0; }
+        .location-item .location-name { font-weight: bold; }
+        .location-item .location-category { font-size: 0.9rem; color: #555; }
+        
+        .info-box, .comments-box {
+            background-color: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .info-box h2 { margin-top: 0; }
+        .info-author { font-style: italic; color: #555; }
+        
+        .save-button {
+            background-color: #28a745;
+            color: white;
+            font-size: 1.1rem;
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .save-button.saved {
+            background-color: #6c757d;
+        }
+        
+        .comment {
+            border-bottom: 1px solid #ddd;
+            padding: 10px 0;
+        }
+        .comment:last-child { border-bottom: none; }
+        .comment-author { font-weight: bold; color: #0056b3; }
+        .comment-date { font-size: 0.8rem; color: #888; }
+        .comment-body { margin-top: 5px; }
+
+        #comment-form textarea {
+            width: 100%;
+            min-height: 80px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+        #comment-form button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #detail-msg { margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-left">
+            <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
+            <ul class="nav-links">
+                <li><a href="index.html">Trang chủ</a></li>
+                <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
+                <li><a href="#">Tìm bạn đồng hành</a></li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="user-menu">
+                <span id="user-fullname"></span>
+                <button id="logout-btn"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="detail-container">
+        
+        <div class="detail-timeline">
+            <div id="timeline-locations">
+                </div>
+        </div>
+
+        <div class="detail-sidebar">
+            
+            <div class="info-box">
+                <h2 id="itinerary-name">Đang tải...</h2>
+                <p class="info-author" id="itinerary-author"></p>
+                <p id="itinerary-description"></p>
+                <hr>
+                <button class="save-button" id="save-favorite-btn">
+                    <i class="fas fa-heart"></i> Lưu vào yêu thích
+                </button>
+            </div>
+
+            <div class="comments-box">
+                <h4>Bình luận (<span id="comment-count">0</span>)</h4>
+                
+                <form id="comment-form">
+                    <textarea id="comment-content" placeholder="Viết bình luận của bạn..." required></textarea>
+                    <button type="submit">Gửi bình luận</button>
+                    <p id="detail-msg"></p>
+                </form>
+                
+                <hr>
+                
+                <div id="comments-list">
+                    </div>
+            </div>
+        </div>
+        
+    </div>
+
+    <script src="itinerary_detail.js"></script>
+</body>
+</html>

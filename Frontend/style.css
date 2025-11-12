@@ -525,3 +525,129 @@ body.login-page {
     font-size: 1.8rem;
     margin: 0 20px 0 0;
 }
+
+/* --- Thêm vào cuối file style.css --- */
+
+/* Tùy chỉnh cho link tên lộ trình (UC07) */
+.itinerary-card h4 a.itinerary-link {
+    text-decoration: none;
+    color: #0056b3; /* Giữ màu xanh của thẻ h4 */
+    transition: color 0.2s;
+}
+
+.itinerary-card h4 a.itinerary-link:hover {
+    color: #007bff; /* Đổi màu khi hover */
+    text-decoration: underline;
+}
+
+/* --- Thêm vào cuối file style.css --- */
+
+/* Tùy chỉnh cho link tên lộ trình (UC07) */
+.itinerary-card h4 a.itinerary-link {
+    text-decoration: none;
+    color: #0056b3; /* Giữ màu xanh của thẻ h4 */
+    transition: color 0.2s;
+}
+
+.itinerary-card h4 a.itinerary-link:hover {
+    color: #007bff; /* Đổi màu khi hover */
+    text-decoration: underline;
+}
+
+/* CSS cho trang itinerary_detail.html */
+.detail-container {
+    display: flex;
+    gap: 30px;
+    max-width: 1400px;
+    margin: 20px auto;
+    padding: 0 40px;
+}
+.detail-timeline { flex: 3; }
+.detail-sidebar { flex: 2; }
+
+#timeline-locations {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+}
+.location-item {
+    display: flex;
+    align-items: center;
+    padding: 10px;
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin-bottom: 10px;
+}
+.location-item-order {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #007bff;
+    margin-right: 15px;
+    width: 30px;
+    text-align: center;
+}
+.location-item p { margin: 0; }
+.location-item .location-name { font-weight: bold; }
+.location-item .location-category { font-size: 0.9rem; color: #555; }
+
+.info-box, .comments-box {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+.info-box h2 { margin-top: 0; }
+.info-author { font-style: italic; color: #555; }
+
+.save-button {
+    background-color: #28a745;
+    color: white;
+    font-size: 1.1rem;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+.save-button:hover {
+    background-color: #218838;
+}
+.save-button.saved {
+    background-color: #6c757d;
+    cursor: not-allowed;
+}
+
+.comment {
+    border-bottom: 1px solid #ddd;
+    padding: 10px 0;
+}
+.comment:last-child { border-bottom: none; }
+.comment-author { font-weight: bold; color: #0056b3; }
+.comment-date { font-size: 0.8rem; color: #888; }
+.comment-body { margin-top: 5px; }
+
+#comment-form textarea {
+    width: 100%;
+    min-height: 80px;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+}
+#comment-form button {
+    background-color: #007bff;
+    color: white;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+#comment-form button:hover {
+    background-color: #0056b3;
+}
+#detail-msg { margin-top: 15px; }
