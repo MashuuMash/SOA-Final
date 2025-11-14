@@ -54,19 +54,18 @@ class DirectionsRequest(BaseModel):
 
 # === ENDPOINT 1: GEOCODING (Xác thực địa chỉ vỉa hè) ===
 @map_app.post("/map/geocode")
-async def geocode_address(request_data: GeocodeRequest):
+async def geocode_address(request_data: GeocodeRequest): # Giữ nguyên Pydantic model
     """
     Dùng cho UC09 (quán vỉa hè).
     Nhận một địa chỉ string và trả về tọa độ (lat, lng).
-   
     """
     if not GOOGLE_API_KEY:
         raise HTTPException(status_code=500, detail="Google API Key không được cấu hình.")
         
     params = {
-        'address': request_data.address,
+        'address': request_data.address, # Sử dụng Pydantic model
         'key': GOOGLE_API_KEY,
-        'language': 'vi' # Ưu tiên kết quả tiếng Việt
+        'language': 'vi'
     }
     
     try:

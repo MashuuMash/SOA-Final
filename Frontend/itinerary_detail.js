@@ -15,17 +15,17 @@ function handleAutoLogout() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user_info");
     alert("Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.");
-    window.location.href = "login.html"; //
+    window.location.href = "login.html"; 
 }
 
 // === BIẾN TOÀN CỤC ===
 let token = null;
+let loggedInUser = null; // (MỚI)
 let currentItineraryId = null;
 
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
     
-    // 1. Kiểm tra đăng nhập
     token = localStorage.getItem("access_token");
     const userInfoString = localStorage.getItem("user_info");
 
@@ -35,55 +35,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-   // --- ĐOẠN CODE MỚI (NÂNG CẤP AVATAR) ---
-// --- (ĐÃ NÂNG CẤP) Xử lý Avatar và Menu Dropdown ---
-    let user = null; 
     try {
-        user = JSON.parse(userInfoString);
-        
-        // Logic Avatar (UC02)
-        const avatarImg = document.getElementById("nav-avatar");
-        if (avatarImg) {
-            if (user.avatar_url) {
-                avatarImg.src = user.avatar_url; // Dùng ảnh của user
-            } else {
-                avatarImg.src = "images/default-avatar.png"; // Dùng ảnh mặc định
-            }
-        }
-
+        loggedInUser = JSON.parse(userInfoString); // (SỬA)
+        updateNavAvatar(loggedInUser.avatar_url); // (SỬA)
     } catch (e) {
         handleAutoLogout();
         return;
     }
     
-    // (MỚI) Gắn sự kiện Click cho Avatar
-    const avatar = document.getElementById("nav-avatar");
-    const dropdownMenu = document.getElementById("nav-dropdown-menu");
-    
-    if(avatar && dropdownMenu) {
-        avatar.addEventListener("click", (event) => {
-            event.stopPropagation(); // Ngăn click lan ra window
-            dropdownMenu.classList.toggle("open"); // Hiển thị/ẩn menu
-        });
-    }
-
-    // (MỚI) Gắn sự kiện Click-outside (click ra ngoài)
-    window.addEventListener("click", () => {
-        if (dropdownMenu && dropdownMenu.classList.contains("open")) {
-            dropdownMenu.classList.remove("open"); // Đóng menu
-        }
-    });
-
-    // (MỚI) Gắn sự kiện Đăng xuất (nút giờ nằm trong dropdown)
-    const logoutBtn = document.getElementById("logout-btn");
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", () => {
-            localStorage.removeItem("access_token");
-            localStorage.removeItem("user_info");
-            alert("Đăng xuất thành công!");
-            window.location.href = "login.html"; //
-        });
-    }
+    // (SỬA) Gọi hàm mới với 'role'
+    setupAvatarDropdown(loggedInUser.role);
 
     // 3. Lấy ID từ URL
     const urlParams = new URLSearchParams(window.location.search);
@@ -91,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!currentItineraryId) {
         alert("Không tìm thấy ID lộ trình.");
-        window.location.href = "index.html"; //
+        window.location.href = "index.html"; 
         return;
     }
 
@@ -102,6 +63,60 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("save-favorite-btn").addEventListener("click", handleSaveItinerary);
     document.getElementById("comment-form").addEventListener("submit", handlePostComment);
 });
+
+// === (MỚI) CHUẨN HÓA CÁC HÀM NAV ===
+function updateNavAvatar(avatarUrl) {
+    const avatarImg = document.getElementById("nav-avatar");
+    if (avatarImg) {
+        avatarImg.src = avatarUrl || "images/default-avatar.png";
+    }
+}
+
+function setupAvatarDropdown(role) {
+    const dropdownMenu = document.getElementById("nav-dropdown-menu");
+    if (!dropdownMenu) return;
+
+    let menuHtml = `
+        <a href="profile.html" class="dropdown-item">
+            <i class="fas fa-user"></i> Trang cá nhân
+        </a>
+    `;
+
+    // LOGIC PHÂN QUYỀN (UC09)
+    if (role === 'Contributor' || role === 'Moderator') {
+        menuHtml += `
+            <a href="add_destination.html" class="dropdown-item">
+                <i class="fas fa-map-marker-alt"></i> Đóng góp Địa điểm
+            </a>
+        `;
+    }
+
+    menuHtml += `
+        <button id="logout-btn" class="dropdown-item">
+            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+        </button>
+    `;
+    dropdownMenu.innerHTML = menuHtml;
+    
+    // Gắn sự kiện (phải gắn lại sau khi innerHTML)
+    const avatar = document.getElementById("nav-avatar");
+    avatar.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dropdownMenu.classList.toggle("open");
+    });
+    window.addEventListener("click", () => {
+        if (dropdownMenu.classList.contains("open")) {
+            dropdownMenu.classList.remove("open");
+        }
+    });
+    document.getElementById("logout-btn").addEventListener("click", () => {
+        localStorage.clear(); 
+        alert("Đăng xuất thành công!");
+        window.location.href = "login.html";
+    });
+}
+// === KẾT THÚC HÀM NAV ===
+
 
 // === HÀM TẢI DỮ LIỆU ===
 async function loadItineraryDetails(id) {
@@ -131,7 +146,16 @@ async function loadItineraryDetails(id) {
 
 function renderDetails(info) {
     document.getElementById("itinerary-name").textContent = info.name;
-    document.getElementById("itinerary-author").textContent = `Tác giả: ${info.author_name}`;
+    
+    // (SỬA) Cập nhật lại logic link
+    const authorUsername = info.author_username || "";
+    document.getElementById("itinerary-author").innerHTML = `
+        Tác giả: 
+        <a href="profile.html?username=${authorUsername}" class="profile-link">
+            <strong>${info.author_name}</strong>
+        </a>
+    `;
+    
     document.getElementById("itinerary-description").textContent = info.description || "Chưa có mô tả.";
 
     const saveBtn = document.getElementById("save-favorite-btn");
@@ -178,9 +202,15 @@ function renderComments(comments) {
 
     container.innerHTML = "";
     comments.forEach(comment => {
+        const authorUsername = comment.author_username || "";
+
         container.innerHTML += `
             <div class="comment">
-                <p class="comment-author">${comment.author_name}</p>
+                <p class="comment-author">
+                    <a href="profile.html?username=${authorUsername}" class="profile-link">
+                        ${comment.author_name}
+                    </a>
+                </p>
                 <p class="comment-date">${new Date(comment.created_at).toLocaleString('vi-VN')}</p>
                 <p class="comment-body">${comment.content}</p>
             </div>
@@ -190,7 +220,6 @@ function renderComments(comments) {
 
 // === HÀM XỬ LÝ SỰ KIỆN ===
 
-// 1. Xử lý Lưu vào yêu thích (UC07 - Save)
 async function handleSaveItinerary() {
     const saveBtn = document.getElementById("save-favorite-btn");
     saveBtn.disabled = true;
@@ -220,7 +249,6 @@ async function handleSaveItinerary() {
     }
 }
 
-// 2. Xử lý Đăng bình luận (UC07 - Comment)
 async function handlePostComment(event) {
     event.preventDefault();
     const commentInput = document.getElementById("comment-content");
@@ -249,8 +277,8 @@ async function handlePostComment(event) {
         if (res.ok) {
             msgElement.textContent = "Đăng bình luận thành công!";
             msgElement.style.color = "green";
-            commentInput.value = ""; // Xóa form
-            loadItineraryDetails(currentItineraryId); // Tải lại toàn bộ
+            commentInput.value = ""; 
+            loadItineraryDetails(currentItineraryId); 
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {

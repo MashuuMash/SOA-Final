@@ -15,25 +15,20 @@ function handleAutoLogout() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user_info");
     alert("Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.");
-    window.location.href = "login.html"; //
+    window.location.href = "login.html"; 
 }
 
 // === BIẾN TOÀN CỤC CHO TRANG NÀY ===
 let token = null;
-let timelineLocations = []; // Mảng lưu các địa điểm đã thêm vào timeline (UC05)
-let searchResults = [];     // Mảng lưu kết quả tìm kiếm
-let map;                    // (MỚI) Biến cho bản đồ
-let mapMarkers = [];          // (MỚI) Mảng lưu các ghim (marker)
+let loggedInUser = null; // (MỚI)
+let timelineLocations = []; 
+let searchResults = [];     
+let map;                    
+let mapMarkers = [];          
 
-// === (MỚI) KHỞI TẠO BẢN ĐỒ ===
-// (Hàm này được gọi bởi thẻ <script> của Google)
 async function initMap() {
-    // Tọa độ mặc định (TP. Hồ Chí Minh)
     const position = { lat: 10.7769, lng: 106.6954 }; 
-    
-    // Import thư viện
     const { Map } = await google.maps.importLibrary("maps");
-    
     map = new Map(document.getElementById("map"), {
         zoom: 14,
         center: position,
@@ -44,7 +39,6 @@ async function initMap() {
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
     
-    // 1. Kiểm tra đăng nhập
     token = localStorage.getItem("access_token");
     const userInfoString = localStorage.getItem("user_info");
 
@@ -54,60 +48,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // --- ĐOẠN CODE MỚI (NÂNG CẤP AVATAR) ---
-// --- (ĐÃ NÂNG CẤP) Xử lý Avatar và Menu Dropdown ---
-    let user = null; 
     try {
-        user = JSON.parse(userInfoString);
-        
-        // Logic Avatar (UC02)
-        const avatarImg = document.getElementById("nav-avatar");
-        if (avatarImg) {
-            if (user.avatar_url) {
-                avatarImg.src = user.avatar_url; // Dùng ảnh của user
-            } else {
-                avatarImg.src = "images/default-avatar.png"; // Dùng ảnh mặc định
-            }
-        }
-
+        loggedInUser = JSON.parse(userInfoString); // (SỬA)
+        updateNavAvatar(loggedInUser.avatar_url); // (SỬA)
     } catch (e) {
         handleAutoLogout();
         return;
     }
     
-    // (MỚI) Gắn sự kiện Click cho Avatar
-    const avatar = document.getElementById("nav-avatar");
-    const dropdownMenu = document.getElementById("nav-dropdown-menu");
+    // (SỬA) Gọi hàm mới với 'role'
+    setupAvatarDropdown(loggedInUser.role);
     
-    if(avatar && dropdownMenu) {
-        avatar.addEventListener("click", (event) => {
-            event.stopPropagation(); // Ngăn click lan ra window
-            dropdownMenu.classList.toggle("open"); // Hiển thị/ẩn menu
-        });
-    }
-
-    // (MỚI) Gắn sự kiện Click-outside (click ra ngoài)
-    window.addEventListener("click", () => {
-        if (dropdownMenu && dropdownMenu.classList.contains("open")) {
-            dropdownMenu.classList.remove("open"); // Đóng menu
-        }
-    });
-
-    // (MỚI) Gắn sự kiện Đăng xuất (nút giờ nằm trong dropdown)
-    const logoutBtn = document.getElementById("logout-btn");
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", () => {
-            localStorage.removeItem("access_token");
-            localStorage.removeItem("user_info");
-            alert("Đăng xuất thành công!");
-            window.location.href = "login.html"; //
-        });
-    }
     // 3. Gắn sự kiện cho các thành phần của trang
     const searchInput = document.getElementById("location-search-input");
     const saveButton = document.getElementById("save-itinerary-btn");
 
-    // Gõ tìm kiếm (debounce - chờ 500ms sau khi gõ)
     let searchTimeout;
     searchInput.addEventListener("input", () => {
         clearTimeout(searchTimeout);
@@ -116,13 +71,65 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 500);
     });
 
-    // Nhấn nút Lưu lộ trình
     saveButton.addEventListener("click", handleSaveItinerary);
 });
 
-// === HÀM XỬ LÝ LOGIC ===
+// === (MỚI) CHUẨN HÓA CÁC HÀM NAV ===
+function updateNavAvatar(avatarUrl) {
+    const avatarImg = document.getElementById("nav-avatar");
+    if (avatarImg) {
+        avatarImg.src = avatarUrl || "images/default-avatar.png";
+    }
+}
 
-// 1. Xử lý tìm kiếm địa điểm (SỬA LẠI API ENDPOINT)
+function setupAvatarDropdown(role) {
+    const dropdownMenu = document.getElementById("nav-dropdown-menu");
+    if (!dropdownMenu) return;
+
+    let menuHtml = `
+        <a href="profile.html" class="dropdown-item">
+            <i class="fas fa-user"></i> Trang cá nhân
+        </a>
+    `;
+
+    // LOGIC PHÂN QUYỀN (UC09)
+    if (role === 'Contributor' || role === 'Moderator') {
+        menuHtml += `
+            <a href="add_destination.html" class="dropdown-item">
+                <i class="fas fa-map-marker-alt"></i> Đóng góp Địa điểm
+            </a>
+        `;
+    }
+
+    menuHtml += `
+        <button id="logout-btn" class="dropdown-item">
+            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+        </button>
+    `;
+    dropdownMenu.innerHTML = menuHtml;
+    
+    // Gắn sự kiện (phải gắn lại sau khi innerHTML)
+    const avatar = document.getElementById("nav-avatar");
+    avatar.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dropdownMenu.classList.toggle("open");
+    });
+    window.addEventListener("click", () => {
+        if (dropdownMenu.classList.contains("open")) {
+            dropdownMenu.classList.remove("open");
+        }
+    });
+    document.getElementById("logout-btn").addEventListener("click", () => {
+        localStorage.clear(); 
+        alert("Đăng xuất thành công!");
+        window.location.href = "login.html";
+    });
+}
+// === KẾT THÚC HÀM NAV ===
+
+
+// === HÀM XỬ LÝ LOGIC (Giữ nguyên) ===
+
 async function handleLocationSearch(query) {
     const resultsContainer = document.getElementById("search-results");
     if (query.length < 3) {
@@ -136,7 +143,6 @@ async function handleLocationSearch(query) {
     formData.append("query", query);
 
     try {
-        // (SỬA) Gọi endpoint /bff/find-location mới
         const res = await fetch("http://127.0.0.1:8000/bff/find-location", {
             method: "POST",
             headers: { 'Authorization': `Bearer ${token}` },
@@ -145,8 +151,8 @@ async function handleLocationSearch(query) {
 
         if (res.ok) {
             searchResults = await res.json();
-            renderSearchResults(); // "Vẽ" danh sách
-            updateMapMarkers(searchResults, true); // (MỚI) "Vẽ" ghim lên bản đồ
+            renderSearchResults(); 
+            updateMapMarkers(searchResults, true); 
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
@@ -159,7 +165,6 @@ async function handleLocationSearch(query) {
     }
 }
 
-// 2. "Vẽ" kết quả tìm kiếm ra (Không đổi)
 function renderSearchResults() {
     const resultsContainer = document.getElementById("search-results");
     if (searchResults.length === 0) {
@@ -167,7 +172,7 @@ function renderSearchResults() {
         return;
     }
 
-    resultsContainer.innerHTML = ""; // Xóa kết quả cũ
+    resultsContainer.innerHTML = ""; 
     searchResults.forEach((loc, index) => {
         resultsContainer.innerHTML += `
             <div class="location-item">
@@ -180,7 +185,6 @@ function renderSearchResults() {
         `;
     });
 
-    // Gắn sự kiện cho các nút "Thêm"
     resultsContainer.querySelectorAll(".add-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
             const index = e.target.dataset.index;
@@ -189,13 +193,11 @@ function renderSearchResults() {
     });
 }
 
-// 3. (MỚI) Cập nhật ghim (marker) trên bản đồ
 async function updateMapMarkers(locations, fitBounds = false) {
-    if (!map) return; // Chờ map load xong
+    if (!map) return; 
     
     const { AdvancedMarkerView } = await google.maps.importLibrary("marker");
 
-    // 3.1. Xóa tất cả marker cũ
     mapMarkers.forEach(marker => marker.map = null);
     mapMarkers = [];
     
@@ -203,7 +205,6 @@ async function updateMapMarkers(locations, fitBounds = false) {
 
     const bounds = new google.maps.LatLngBounds();
 
-    // 3.2. Thêm marker mới
     locations.forEach(loc => {
         const position = { lat: parseFloat(loc.latitude), lng: parseFloat(loc.longitude) };
         const marker = new AdvancedMarkerView({
@@ -215,17 +216,14 @@ async function updateMapMarkers(locations, fitBounds = false) {
         bounds.extend(position);
     });
 
-    // 3.3. Tự động zoom
     if (fitBounds && locations.length > 0) {
         map.fitBounds(bounds);
-        // Nếu chỉ có 1 điểm, zoom gần lại
         if (locations.length === 1) {
             map.setZoom(15);
         }
     }
 }
 
-// 4. Thêm địa điểm vào Timeline (UC05 - Thêm)
 function addLocationToTimeline(location) {
     if (timelineLocations.find(loc => loc.id === location.id)) {
         alert("Địa điểm này đã có trong lộ trình!");
@@ -236,13 +234,12 @@ function addLocationToTimeline(location) {
     renderTimeline();
 }
 
-// 5. "Vẽ" lại Timeline (UC05) - (CẬP NHẬT)
 function renderTimeline() {
     const timelineContainer = document.getElementById("timeline-locations");
     if (timelineLocations.length === 0) {
         timelineContainer.innerHTML = '<p class="placeholder">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>';
     } else {
-        timelineContainer.innerHTML = ""; // Xóa cũ
+        timelineContainer.innerHTML = ""; 
         timelineLocations.forEach((loc, index) => {
             timelineContainer.innerHTML += `
                 <div class="location-item">
@@ -256,7 +253,6 @@ function renderTimeline() {
         });
     }
 
-    // Gắn sự kiện cho các nút "Xóa"
     timelineContainer.querySelectorAll(".remove-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
             const locationId = parseInt(e.target.dataset.id);
@@ -264,17 +260,14 @@ function renderTimeline() {
         });
     });
     
-    // (MỚI) Cập nhật bản đồ để chỉ hiển thị các điểm trong timeline
     updateMapMarkers(timelineLocations, true);
 }
 
-// 6. Xóa địa điểm khỏi Timeline (UC05 - Xóa)
 function removeLocationFromTimeline(locationId) {
     timelineLocations = timelineLocations.filter(loc => loc.id !== locationId);
-    renderTimeline(); // Tự động vẽ lại timeline và bản đồ
+    renderTimeline(); 
 }
 
-// 7. Xử lý LƯU LỘ TRÌNH (UC06) - (Không đổi)
 async function handleSaveItinerary() {
     const name = document.getElementById("itinerary-name").value;
     const description = document.getElementById("itinerary-description").value;
@@ -298,7 +291,7 @@ async function handleSaveItinerary() {
         is_public: isPublic,
         locations: timelineLocations.map((loc, index) => ({
             location_id: loc.id,
-            order_index: index //
+            order_index: index 
         }))
     };
 
@@ -319,7 +312,7 @@ async function handleSaveItinerary() {
             msgElement.style.color = "green";
             msgElement.textContent = "Lưu lộ trình thành công! Đang chuyển về trang chủ...";
             setTimeout(() => {
-                window.location.href = "index.html"; //
+                window.location.href = "index.html"; 
             }, 2000);
         } else if (res.status === 401) {
             handleAutoLogout();

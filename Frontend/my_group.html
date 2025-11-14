@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nhóm của tôi - Pocket Trip</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        .my-group-container {
+            max-width: 900px;
+            margin: 30px auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .group-header { text-align: center; border-bottom: 2px solid #f0f0f0; padding-bottom: 20px; margin-bottom: 20px; }
+        .group-header h2 { margin: 0; color: #0056b3; }
+        .group-status-badge { 
+            display: inline-block; padding: 5px 15px; border-radius: 20px; 
+            color: white; font-weight: bold; margin-top: 10px; 
+        }
+        .status-waiting { background-color: #28a745; }
+        .member-list { list-style: none; padding: 0; }
+        .member-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 15px; border-bottom: 1px solid #eee;
+        }
+        .member-info { display: flex; align-items: center; gap: 15px; }
+        .member-avatar { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; }
+        .role-badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 4px; background: #eee; color: #555; }
+        .role-owner { background: #ffd700; color: #333; font-weight: bold; }
+        
+        .action-bar { margin-top: 30px; text-align: center; }
+        .btn-leave { background-color: #dc3545; }
+        .btn-leave:hover { background-color: #c82333; }
+    </style>
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-left">
+            <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
+            <ul class="nav-links">
+                <li><a href="index.html">Trang chủ</a></li>
+                <li><a href="groups.html" class="active">Nhóm của tôi</a></li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="user-menu"><img src="images/default-avatar.png" id="nav-avatar" class="nav-avatar"></div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <div class="my-group-container" id="group-content">
+            <p style="text-align: center;">Đang tải thông tin nhóm...</p>
+        </div>
+    </div>
+
+    <script src="my_group.js"></script>
+</body>
+</html>

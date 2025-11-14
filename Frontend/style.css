@@ -876,3 +876,58 @@ body.login-page {
 .itinerary-card .card-footer .fas {
     color: #6c757d; /* Màu xám cho icon */
 }
+
+/* --- Thêm vào cuối file style.css --- */
+.widget-see-all {
+    display: block;
+    margin-top: 10px;
+    font-weight: bold;
+    text-align: right;
+    color: #007bff;
+    text-decoration: none;
+}
+.widget-see-all:hover {
+    text-decoration: underline;
+}
+
+/* --- Thêm vào cuối file style.css --- */
+.create-group-btn {
+    padding: 6px 10px; /* Làm nút nhỏ hơn */
+    font-size: 0.85rem;
+    background-color: #17a2b8; /* Màu xanh info */
+}
+.create-group-btn:hover {
+    background-color: #117a8b;
+}
+.create-group-btn .fas {
+    margin-right: 5px;
+}
+
+/* --- Thêm vào cuối file style.css --- */
+.close-group-btn {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    background-color: #dc3545; /* Màu đỏ (Nguy hiểm) */
+}
+.close-group-btn:hover {
+    background-color: #c82333;
+}
+.close-group-btn .fas {
+    margin-right: 5px;
+}
+
+.group-status-closed {
+    font-style: italic;
+    color: #6c757d;
+    font-weight: bold;
+}
+
+.btn-join {
+    background-color: #17a2b8; /* Màu cyan/light blue */
+    color: white;
+    padding: 8px 15px;
+    border-radius: 20px; /* Bo tròn hơn */
+}
+.btn-join:hover {
+    background-color: #138496;
+}

@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Form, Depends, HTTPException, status, Request
-from typing import Optional, List # (MỚI)
+from typing import Optional, List, Dict # (Sửa)
+from enum import Enum # (Mới)
 import requests
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -7,7 +8,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel 
 
-# (MỚI) Pydantic model để nhận JSON từ frontend
+# --- Pydantic Models (Thêm model mới) ---
 class SaveFavoritePayload(BaseModel):
     itinerary_id: int
 
@@ -15,7 +16,6 @@ class PostCommentPayload(BaseModel):
     itinerary_id: int
     content: str
 
-# (MỚI) Pydantic model cho edit_profile.js
 class ProfileUpdatePayload(BaseModel):
     fullname: str
     email: str
@@ -25,11 +25,35 @@ class ProfileUpdatePayload(BaseModel):
     is_email_visible: bool
     is_phone_visible: bool
 
+class GenderFilter(str, Enum):
+    any = "any"
+    male = "male"
+    female = "female"
+
+class CreateGroupPayload(BaseModel):
+    group_name: str
+    description: Optional[str] = None
+    itinerary_id: Optional[int] = None
+    filter_min_age: int = 18
+    filter_gender: GenderFilter = GenderFilter.any
+    filter_interests: Optional[str] = None
+    filter_languages: Optional[str] = None
+
+# (MỚI) Pydantic model cho UC09
+class AddDestinationPayload(BaseModel):
+    name: str
+    description: Optional[str] = None
+    address: str # Sẽ dùng để geocode
+    category: str
+    estimated_cost: float
+    estimated_duration_hours: float
+
+# --- Khởi tạo và Dịch vụ ---
 gateway = FastAPI(title="API Gateway (BFF)")
 
 AUTH_SERVICE = "http://127.0.0.1:8001"
-ITINERARY_SERVICE = "http://127.0.0.1:8004" # Itinerary Service (Port 8004)
-MAP_SERVICE = "http://127.0.0.1:8003"       # Map Service (Port 8003)
+ITINERARY_SERVICE = "http://127.0.0.1:8004"
+MAP_SERVICE = "http://127.0.0.1:8003"
 
 gateway.add_middleware(
     CORSMiddleware,
@@ -43,6 +67,7 @@ ALGORITHM = "HS256"
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/bff/login")
 
+# --- (NÂNG CẤP) get_current_user để trả về ROLE ---
 async def get_current_user(token: str = Depends(oauth2_scheme)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -53,23 +78,33 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: str = payload.get("sub")
         user_id: int = payload.get("id")
+        role: str = payload.get("role") # (MỚI) Lấy role
         
-        if username is None or user_id is None:
+        if username is None or user_id is None or role is None:
             raise credentials_exception
-        return {"username": username, "id": user_id, "email": payload.get("email")}
+        # (SỬA) Trả về role
+        return {"username": username, "id": user_id, "email": payload.get("email"), "role": role}
         
     except JWTError as e:
         print(f"JWT Error: {e}")
         raise credentials_exception
 
-# ----------------- Login Call -----------------------
+# (MỚI) Dependency để check quyền Contributor/Moderator
+async def get_contributor_user(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] not in ["Contributor", "Moderator"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn không có quyền thực hiện chức năng này."
+        )
+    return current_user
+
+# --- Các API Authentication (Không đổi) ---
 @gateway.post("/bff/login")
 def bff_login(username: str = Form(...), password: str = Form(...)):
     res = requests.post(f"{AUTH_SERVICE}/auth/login", 
                         data={"username": username, "password": password})
     return res.json()
 
-# ----------------- Register Call -----------------------
 @gateway.post("/bff/register")
 def bff_register(
     fullname: str = Form(...),
@@ -77,6 +112,7 @@ def bff_register(
     email: str = Form(...),
     password: str = Form(...)
 ):
+    # ... (Giữ nguyên)
     data = { "fullname": fullname, "username": username, "email": email, "password": password }
     try:
         res = requests.post(f"{AUTH_SERVICE}/auth/register", data=data)
@@ -86,230 +122,159 @@ def bff_register(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service is unreachable.")
 
-# === UC04: Suggest Itinerary ===
+# --- Các API Lộ trình (Itinerary) (Không đổi) ---
 @gateway.post("/bff/suggest-itinerary")
 def bff_suggest_itinerary(
     duration: float = Form(...),
     budget: float = Form(...),
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' yêu cầu gợi ý lộ trình.")
+    # ... (Giữ nguyên)
     payload = { "duration": duration, "budget": budget }
     try:
-        res = requests.post(
-            f"{ITINERARY_SERVICE}/itinerary/suggest", # Gọi port 8004
-            data=payload
-        )
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/suggest", data=payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === UC05/UC06: Create Itinerary ===
 @gateway.post("/bff/create-itinerary")
 async def bff_create_itinerary(
     request: Request, 
     current_user: dict = Depends(get_current_user)
 ):
-    try:
-        payload = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-
+    # ... (Giữ nguyên)
+    payload = await request.json()
     payload['user_id'] = current_user['id']
-    print(f"Gateway: User '{current_user['username']}' (ID: {payload['user_id']}) đang tạo lộ trình.")
-    
     try:
-        res = requests.post(
-            f"{ITINERARY_SERVICE}/itinerary/create", # Gọi port 8004
-            json=payload 
-        )
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/create", json=payload )
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === UC03 (Trang chủ): Get Public Itineraries ===
 @gateway.post("/bff/get-public-itineraries")
 def bff_get_public_itineraries(
     query: Optional[str] = Form(None),
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' đang lấy danh sách lộ trình, query={query}")
+    # ... (Giữ nguyên)
     payload = {}
-    if query:
-        payload['query'] = query
+    if query: payload['query'] = query
     try:
-        res = requests.post(
-            f"{ITINERARY_SERVICE}/itinerary/get-public", # Gọi port 8004
-            data=payload
-        )
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === UC05 (Trang tạo): Find Location (Tạm thời bị lỗi Billing) ===
 @gateway.post("/bff/find-location")
 def bff_find_location(
     query: str = Form(...),
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' đang tìm địa điểm: {query}")
+    # ... (Giữ nguyên)
     payload = { "query": query }
     try:
-        res = requests.post(
-            f"{ITINERARY_SERVICE}/itinerary/find-location", # Gọi port 8004
-            data=payload
-        )
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location", data=payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === (MỚI) ENDPOINT 6: UC07 - Get Itinerary Details ===
 @gateway.get("/bff/itinerary-details/{itinerary_id}")
 def bff_get_itinerary_details(
     itinerary_id: int,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    Lấy chi tiết lộ trình. Gửi kèm user_id để service kiểm tra
-    trạng thái "đã lưu" (is_saved).
-    """
-    print(f"Gateway: User '{current_user['username']}' đang xem chi tiết lộ trình {itinerary_id}")
-    
+    # ... (Giữ nguyên)
     try:
-        # Truyền user_id qua query params
         params = {'user_id': current_user['id']}
-        res = requests.get(
-            f"{ITINERARY_SERVICE}/itinerary/details/{itinerary_id}", # Gọi port 8004
-            params=params
-        )
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/details/{itinerary_id}", params=params)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === (MỚI) ENDPOINT 7: UC07 - Save to Favorites ===
 @gateway.post("/bff/save-favorite")
 def bff_save_favorite(
     payload: SaveFavoritePayload,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    Lưu lộ trình vào mục yêu thích.
-    """
-    print(f"Gateway: User '{current_user['username']}' đang lưu lộ trình {payload.itinerary_id}")
-    
-    # Gửi user_id từ token và itinerary_id từ payload
-    json_payload = {
-        "user_id": current_user['id'],
-        "itinerary_id": payload.itinerary_id
-    }
-    
+    # ... (Giữ nguyên)
+    json_payload = {"user_id": current_user['id'], "itinerary_id": payload.itinerary_id}
     try:
-        res = requests.post(
-            f"{ITINERARY_SERVICE}/itinerary/save-favorite", # Gọi port 8004
-            json=json_payload
-        )
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/save-favorite", json=json_payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === (MỚI) ENDPOINT 8: UC07 - Post a Comment ===
 @gateway.post("/bff/post-comment")
 def bff_post_comment(
     payload: PostCommentPayload,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    Đăng bình luận mới.
-    """
-    print(f"Gateway: User '{current_user['username']}' đang bình luận lộ trình {payload.itinerary_id}")
-    
-    json_payload = {
-        "user_id": current_user['id'],
-        "itinerary_id": payload.itinerary_id,
-        "content": payload.content
-    }
-    
+    # ... (Giữ nguyên)
+    json_payload = {"user_id": current_user['id'], "itinerary_id": payload.itinerary_id, "content": payload.content}
     try:
-        res = requests.post(
-            f"{ITINERARY_SERVICE}/itinerary/post-comment", # Gọi port 8004
-            json=json_payload
-        )
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/post-comment", json=json_payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === (MỚI) API 1: Lấy hồ sơ của chính mình (cho trang edit_profile.js) ===
+# --- Các API Profile (Không đổi) ---
 @gateway.get("/bff/profile")
 def bff_get_my_profile(current_user: dict = Depends(get_current_user)):
-    print(f"Gateway: User '{current_user['username']}' đang lấy hồ sơ của chính mình.")
+    # ... (Giữ nguyên)
     try:
-        params = {'user_id': current_user['id']}
-        res = requests.get(f"{AUTH_SERVICE}/auth/profile", params=params)
+        res = requests.get(f"{AUTH_SERVICE}/auth/profile", params={'user_id': current_user['id']})
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service (8001) không hoạt động.")
 
-# === (MỚI) API 2: Cập nhật hồ sơ của chính mình (cho trang edit_profile.js) ===
 @gateway.post("/bff/profile")
 def bff_update_my_profile(
     payload: ProfileUpdatePayload,
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' đang cập nhật hồ sơ.")
+    # ... (Giữ nguyên)
     try:
-        params = {'user_id': current_user['id']}
-        res = requests.post(
-            f"{AUTH_SERVICE}/auth/profile", 
-            params=params,
-            json=payload.model_dump() # Gửi dữ liệu JSON
-        )
+        res = requests.post(f"{AUTH_SERVICE}/auth/profile", params={'user_id': current_user['id']}, json=payload.model_dump())
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service (8001) không hoạt động.")
 
-# === (MỚI) API 3: Lấy các lộ trình đã lưu (cho trang edit_profile.js) ===
 @gateway.get("/bff/get-saved-itineraries")
 def bff_get_my_saved_itineraries(current_user: dict = Depends(get_current_user)):
-    print(f"Gateway: User '{current_user['username']}' đang lấy các lộ trình đã lưu.")
+    # ... (Giữ nguyên)
     try:
-        params = {'user_id': current_user['id']}
-        res = requests.get(
-            f"{ITINERARY_SERVICE}/itinerary/get-saved-itineraries", 
-            params=params
-        )
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/get-saved-itineraries", params={'user_id': current_user['id']})
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# === (MỚI) API 4: Lấy hồ sơ CÔNG KHAI của người khác (cho trang profile.js) ===
 @gateway.get("/bff/user-profile/{username}")
 def bff_get_public_user_profile(
     username: str,
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' đang xem hồ sơ của '{username}'.")
+    # ... (Giữ nguyên)
     try:
-        # Service không cần biết ai đang xem, nó chỉ trả về dữ liệu public
         res = requests.get(f"{AUTH_SERVICE}/auth/user-profile/{username}")
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
@@ -317,19 +282,116 @@ def bff_get_public_user_profile(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service (8001) không hoạt động.")
 
-# === (MỚI) API 5: Lấy các lộ trình ĐÃ TẠO của 1 user (cho trang profile.js) ===
 @gateway.get("/bff/user-created-itineraries/{username}")
 def bff_get_user_created_itineraries(
     username: str,
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' đang xem lộ trình của '{username}'.")
+    # ... (Giữ nguyên)
     try:
-        # Gửi viewer_id để service biết người xem có phải chủ nhân không
-        params = {'viewer_id': current_user['id']}
-        res = requests.get(
-            f"{ITINERARY_SERVICE}/itinerary/user-created-itineraries/{username}",
-            params=params
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/user-created-itineraries/{username}", params={'viewer_id': current_user['id']})
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# --- Các API Nhóm (Groups) (Không đổi) ---
+@gateway.post("/bff/groups/create")
+def bff_create_group_from_modal(
+    payload: CreateGroupPayload,
+    current_user: dict = Depends(get_current_user)
+):
+    # ... (Giữ nguyên)
+    try:
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/groups/create", params={'owner_id': current_user['id']}, json=payload.model_dump())
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+@gateway.get("/bff/groups")
+def bff_get_groups(current_user: dict = Depends(get_current_user)):
+    # ... (Giữ nguyên)
+    try:
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/groups")
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# ... (Giữ nguyên các API 8, 9, 10, 11 cho my-group)
+@gateway.get("/bff/groups/my-status")
+def bff_get_my_group_status(current_user: dict = Depends(get_current_user)):
+    try:
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/groups/my-status", params={'user_id': current_user['id']})
+        return res.json()
+    except requests.ConnectionError:
+        return {"in_group": False}
+
+@gateway.post("/bff/groups/join")
+def bff_join_group(payload: Dict[str, int], current_user: dict = Depends(get_current_user)):
+    try:
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/groups/join", params={'user_id': current_user['id']}, json=payload)
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Service unavailable")
+
+@gateway.post("/bff/groups/leave")
+def bff_leave_group(current_user: dict = Depends(get_current_user)):
+    try:
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/groups/leave", params={'user_id': current_user['id']})
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Service unavailable")
+
+@gateway.get("/bff/groups/my-group-details")
+def bff_get_my_group_details(current_user: dict = Depends(get_current_user)):
+    try:
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/groups/my-group-details", params={'user_id': current_user['id']})
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Service unavailable")
+
+# === (MỚI) API 12: UC09 - Geocode một địa chỉ ===
+@gateway.post("/bff/geocode")
+def bff_geocode(
+    address: str = Form(...),
+    current_user: dict = Depends(get_contributor_user) # Chỉ Contributor mới được gọi
+):
+    print(f"Gateway: Contributor '{current_user['username']}' đang geocode địa chỉ: {address}")
+    try:
+        res = requests.post(
+            f"{MAP_SERVICE}/map/geocode", 
+            json={"address": address}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Map service (8003) không hoạt động.")
+
+# === (MỚI) API 13: UC09 - Thêm địa điểm mới ===
+@gateway.post("/bff/destinations/add")
+def bff_add_destination(
+    payload: AddDestinationPayload,
+    current_user: dict = Depends(get_contributor_user) # Chỉ Contributor mới được gọi
+):
+    print(f"Gateway: Contributor '{current_user['username']}' đang thêm địa điểm: {payload.name}")
+    try:
+        # Gửi payload (dữ liệu) và contributor_id (từ token)
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/destinations/add",
+            params={'contributor_id': current_user['id']},
+            json=payload.model_dump()
         )
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))

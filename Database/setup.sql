@@ -107,20 +107,31 @@ CREATE TABLE comments (
 -- Bảng này đại diện cho 1 "Nhóm" tìm bạn đồng hành
 CREATE TABLE groups (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    -- Mỗi nhóm sẽ đi theo 1 lộ trình công khai
-    itinerary_id INT NOT NULL UNIQUE, 
     owner_id INT NOT NULL, -- Người lập nhóm
+    
+    -- (MỚI) Thông tin riêng của nhóm
+    group_name VARCHAR(255) NOT NULL,
+    description TEXT,
+    
+    -- (MỚI) Lộ trình có thể có hoặc không
+    itinerary_id INT NULL, 
     
     -- Bộ lọc (UC08)
     filter_min_age INT DEFAULT 18,
     filter_gender ENUM('any', 'male', 'female') DEFAULT 'any',
-    -- Các sở thích, ngôn ngữ có thể lưu dạng JSON hoặc text
     filter_interests TEXT, 
     filter_languages VARCHAR(100), 
     
-    status ENUM('open', 'closed', 'suspended') DEFAULT 'open', -- Trạng thái nhóm (UC14)
+    -- (MỚI) Cập nhật Status
+    -- waiting: Đang chờ (Màu xanh lá)
+    -- started: Đã bắt đầu (Màu vàng)
+    -- closed: Chủ nhóm đã đóng
+    -- suspended: Bị admin khóa
+    status ENUM('waiting', 'started', 'closed', 'suspended') DEFAULT 'waiting',
     
-    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE SET NULL,
     FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
@@ -148,6 +159,20 @@ CREATE TABLE reports (
     FOREIGN KEY (reported_user_id) REFERENCES users(id)
 );
 
+-- THÊM BẢNG NÀY VÀO CUỐI FILE setup.sql
+CREATE TABLE group_members (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    group_id INT NOT NULL,
+    user_id INT NOT NULL,
+    
+    -- Vai trò trong nhóm
+    role ENUM('owner', 'member') NOT NULL DEFAULT 'member',
+    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE(group_id, user_id) -- Mỗi người chỉ tham gia 1 lần
+);
 /* --- Dán vào cuối file SOA-Final/Database/setup.sql --- */
 
 -- Mật khẩu cho tất cả tài khoản mẫu là: 123456

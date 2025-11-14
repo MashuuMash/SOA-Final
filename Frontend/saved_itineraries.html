@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lộ trình đã lưu - Pocket Trip</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-left">
+            <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
+            <ul class="nav-links">
+                <li><a href="index.html">Trang chủ</a></li>
+                <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
+                <li><a href="groups.html">Tìm bạn đồng hành</a></li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="user-menu" id="user-menu-container">
+                <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
+                <div class="nav-dropdown" id="nav-dropdown-menu">
+                    <a href="profile.html" class="dropdown-item">
+                        <i class="fas fa-user"></i> Trang cá nhân
+                    </a>
+                    <button id="logout-btn" class="dropdown-item">
+                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <div class="main-content" style="flex: 1;"> <h3 id="page-title">Tất cả lộ trình đã lưu (UC07)</h3>
+            
+            <div id="saved-list-container">
+                <p>Đang tải danh sách...</p>
+                </div>
+        </div>
+    </div>
+
+    <script src="saved_itineraries.js"></script>
+</body>
+</html>
