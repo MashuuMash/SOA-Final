@@ -931,3 +931,47 @@ body.login-page {
 .btn-join:hover {
     background-color: #138496;
 }
+
+.comment-actions {
+    float: right;
+    font-size: 0.8rem;
+}
+.comment-report-btn {
+    color: #888;
+    cursor: pointer;
+    text-decoration: none;
+}
+.comment-report-btn:hover {
+    color: #dc3545;
+    text-decoration: underline;
+}
+/* --- Thêm vào cuối file style.css --- */
+/* Nút báo cáo trong kết quả tìm kiếm (create_itinerary.html) */
+.location-item .report-btn {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 8px;
+    margin-right: 5px;
+}
+.location-item .report-btn:hover {
+    color: #dc3545;
+}
+
+/* (MỚI) Nút Edit/Báo cáo trong create_itinerary.js */
+.location-item .action-btn-group {
+    display: flex;
+}
+.location-item .edit-btn {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 8px;
+}
+.location-item .edit-btn:hover {
+    color: #007bff;
+}

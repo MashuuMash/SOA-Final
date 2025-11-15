@@ -1,7 +1,6 @@
 let token = localStorage.getItem("access_token");
-let loggedInUser = null; // (MỚI)
+let loggedInUser = null; 
 
-// (SỬA) Cập nhật DOMContentLoaded
 document.addEventListener("DOMContentLoaded", () => {
     if (!token) { window.location.href = "login.html"; return; }
     
@@ -25,7 +24,13 @@ document.addEventListener("DOMContentLoaded", () => {
     loadGroupDetails();
 });
 
-// === (MỚI) CHUẨN HÓA CÁC HÀM NAV ===
+// === HÀM NAV CHUẨN HÓA ===
+function handleAutoLogout() {
+    localStorage.clear();
+    alert("Phiên đăng nhập hết hạn.");
+    window.location.href = "login.html";
+}
+
 function updateNavAvatar(avatarUrl) {
     const avatarImg = document.getElementById("nav-avatar");
     if (avatarImg) {
@@ -34,12 +39,8 @@ function updateNavAvatar(avatarUrl) {
 }
 
 function setupAvatarDropdown(role) {
-    // (SỬA) Phải tìm đúng dropdown menu (file my_group.html chưa có)
-    // -> Cần sửa my_group.html
-    const dropdownMenu = document.createElement("div"); // Tạo tạm
-    dropdownMenu.id = "nav-dropdown-menu";
-    dropdownMenu.className = "nav-dropdown";
-    document.getElementById("user-menu-container").appendChild(dropdownMenu);
+    const dropdownMenu = document.getElementById("nav-dropdown-menu");
+    if (!dropdownMenu) return;
 
     let menuHtml = `
         <a href="profile.html" class="dropdown-item">
@@ -95,59 +96,120 @@ async function loadGroupDetails() {
         }
 
         const data = await res.json();
-        renderMyGroup(data, container);
+        renderMyGroup(data);
 
     } catch (error) {
         container.innerHTML = `<p>Lỗi: ${error.message}</p>`;
     }
 }
 
-function renderMyGroup(data, container) {
+// (SỬA) Hàm renderMyGroup đã được cập nhật
+function renderMyGroup(data) {
     const group = data.group;
     const members = data.members;
     const isOwner = (group.my_role === 'owner');
 
-    let statusBadge = `<span class="group-status-badge status-${group.status}">
-        ${group.status === 'waiting' ? 'Đang chờ thành viên' : 'Đã bắt đầu'}
-    </span>`;
+    // 1. Render Header
+    document.getElementById("group-name").textContent = group.group_name;
+    document.getElementById("group-description").textContent = group.description || '';
+    
+    const statusBadge = document.getElementById("group-status-badge");
+    statusBadge.className = `group-status-badge status-${group.status}`;
+    statusBadge.textContent = group.status === 'waiting' ? 'Đang chờ thành viên' : 'Đã bắt đầu';
 
-    let membersHtml = members.map(mem => `
-        <li class="member-item">
-            <div class="member-info">
-                <img src="${mem.avatar_url || 'images/default-avatar.png'}" class="member-avatar">
-                <div>
-                    <strong>${mem.fullname}</strong> <br>
-                    <span class="role-badge ${mem.role === 'owner' ? 'role-owner' : ''}">
-                        ${mem.role === 'owner' ? 'Chủ nhóm' : 'Thành viên'}
-                    </span>
+    // Nút báo cáo nhóm (chỉ hiện khi không phải chủ nhóm)
+    if (!isOwner) {
+        document.getElementById("group-header").innerHTML += `
+            <a href="#" class="btn-report" 
+               onclick="event.preventDefault(); handleReport('group', ${group.id});">
+               <i class="fas fa-flag"></i> Báo cáo nhóm
+            </a>
+        `;
+    }
+
+    // 2. Render Danh sách thành viên
+    document.getElementById("member-count").textContent = members.length;
+    const memberListContainer = document.getElementById("member-list");
+    memberListContainer.innerHTML = ""; // Xóa
+    
+    members.forEach(mem => {
+        // (SỬA) Backend đã trả về mem.user_id
+        let memberHtml = `
+            <li class="member-item">
+                <div class="member-info">
+                    <img src="${mem.avatar_url || 'images/default-avatar.png'}" class="member-avatar">
+                    <div>
+                        <strong>${mem.fullname}</strong> (@${mem.username}) <br>
+                        <span class="role-badge ${mem.role === 'owner' ? 'role-owner' : ''}">
+                            ${mem.role === 'owner' ? 'Chủ nhóm' : 'Thành viên'}
+                        </span>
+                    </div>
                 </div>
-            </div>
-        </li>
-    `).join('');
+        `;
+        
+        // (MỚI) Thêm nút báo cáo (nếu không phải là chính mình)
+        if (mem.user_id !== loggedInUser.id) {
+            memberHtml += `
+                <a href="#" class="btn-report" 
+                   onclick="event.preventDefault(); handleReport('user', ${group.id}, ${mem.user_id});">
+                   <i class="fas fa-flag"></i> Báo cáo
+                </a>
+            `;
+        }
+        
+        memberHtml += `</li>`;
+        memberListContainer.innerHTML += memberHtml;
+    });
 
+    // 3. Render Nút hành động (Rời/Hủy)
     let actionButton = '';
     if (isOwner) {
         actionButton = `<button class="cta-button btn-leave" onclick="alert('Chức năng hủy nhóm đang phát triển')">Hủy nhóm</button>`;
     } else {
         actionButton = `<button class="cta-button btn-leave" onclick="handleLeaveGroup()">Rời nhóm</button>`;
     }
+    document.getElementById("action-bar").innerHTML = actionButton;
+}
 
-    container.innerHTML = `
-        <div class="group-header">
-            <h2>${group.group_name}</h2>
-            ${statusBadge}
-            <p>${group.description || ''}</p>
-        </div>
+// (MỚI) HÀM XỬ LÝ BÁO CÁO (UC14)
+async function handleReport(reportType, groupId, reportedUserId = null) {
+    const reasonPrefix = (reportType === 'group') 
+        ? 'Vui lòng nhập lý do báo cáo nhóm này:'
+        : 'Vui lòng nhập lý do báo cáo thành viên này:';
         
-        <h3>Thành viên (${members.length})</h3>
-        <ul class="member-list">
-            ${membersHtml}
-        </ul>
+    const reason = prompt(reasonPrefix);
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
 
-        <div class="action-bar">
-            ${actionButton}
-        </div>
-    `;
+    try {
+        const payload = {
+            report_type: reportType,
+            group_id: groupId,
+            reported_user_id: reportedUserId,
+            reason: reason
+        };
+
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
+    }
 }
 
 async function handleLeaveGroup() {

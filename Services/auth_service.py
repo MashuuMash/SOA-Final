@@ -11,6 +11,11 @@ from typing import Optional # (MỚI)
 import json # (MỚI)
 import decimal # (MỚI)
 
+
+class UpdateRolePayload(BaseModel):
+    user_id: int
+    new_role: str
+
 auth_app = FastAPI(title="Auth Service")
 
 MAIL_SERVICE_URL = "http://127.0.0.1:8002/send-mail"
@@ -307,6 +312,64 @@ def get_public_user_profile(username: str):
         return JSONResponse(content=json.loads(json.dumps(user, default=json_converter)))
         
     except mysql.connector.Error as err:
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 4: UC15 - Admin lấy danh sách gợi ý thăng cấp ===
+@auth_app.get("/auth/admin/suggested-contributors")
+def get_suggested_contributors(admin_id: int = Query(...)):
+    print(f"AuthService: Admin {admin_id} đang lấy danh sách gợi ý Contributor.")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor(dictionary=True)
+    
+    # (LOGIC CỦA BẠN) Lấy các Traveler có điểm > 50 (ví dụ)
+    # Và không phải là Moderator
+    query = """
+        SELECT id, username, fullname, email, contribution_points
+        FROM users 
+        WHERE role = 'Traveler' AND contribution_points >= 50
+        ORDER BY contribution_points DESC
+    """
+    try:
+        cursor.execute(query)
+        users = cursor.fetchall()
+        return JSONResponse(content=json.loads(json.dumps(users, default=json_converter)))
+    except mysql.connector.Error as err:
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 5: UC15 - Admin thăng cấp/giáng cấp User ===
+@auth_app.post("/auth/admin/update-role")
+def update_user_role(payload: UpdateRolePayload, admin_id: int = Query(...)):
+    print(f"AuthService: Admin {admin_id} đang đổi role cho user {payload.user_id}.")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor()
+
+    # Chỉ cho phép đổi thành Traveler hoặc Contributor (không thể tự tạo Moderator)
+    if payload.new_role not in ['Traveler', 'Contributor']:
+        raise HTTPException(status_code=400, detail="Vai trò không hợp lệ.")
+
+    query = "UPDATE users SET role = %s WHERE id = %s AND role != 'Moderator'" # Không cho đổi role của Moderator khác
+
+    try:
+        cursor.execute(query, (payload.new_role, payload.user_id))
+        conn.commit()
+        
+        if cursor.rowcount == 0:
+             raise HTTPException(status_code=404, detail="Không tìm thấy người dùng hoặc không thể thay đổi vai trò của Moderator.")
+
+        return {"status": "success", "message": f"Đã cập nhật vai trò cho user {payload.user_id}."}
+        
+    except mysql.connector.Error as err:
+        conn.rollback()
         raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
     finally:
         cursor.close()

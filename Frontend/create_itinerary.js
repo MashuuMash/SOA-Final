@@ -172,23 +172,50 @@ function renderSearchResults() {
         return;
     }
 
-    resultsContainer.innerHTML = ""; 
+    resultsContainer.innerHTML = ""; // Xóa kết quả cũ
+    const userRole = loggedInUser.role; // Lấy role
+    
     searchResults.forEach((loc, index) => {
+        
+        // (MỚI) Logic nút Edit (UC10)
+        let editButton = '';
+        if (userRole === 'Contributor' || userRole === 'Moderator') {
+            editButton = `
+                <a href="edit_destination.html?id=${loc.id}" target="_blank" class="edit-btn" title="Đề xuất chỉnh sửa">
+                    <i class="fas fa-edit"></i>
+                </a>
+            `;
+        }
+
         resultsContainer.innerHTML += `
             <div class="location-item">
-                <div>
+                <div style="flex: 1;">
                     <p class="location-name">${loc.name}</p>
                     <p class="location-category">(${formatCategory(loc.category)})</p>
                 </div>
-                <button class="add-btn" data-index="${index}">Thêm</button>
+                
+                <div class="action-btn-group">
+                    ${editButton}
+                    <button class="report-btn" data-id="${loc.id}" title="Báo cáo">
+                        <i class="fas fa-flag"></i>
+                    </button>
+                    <button class="add-btn" data-index="${index}">Thêm</button>
+                </div>
             </div>
         `;
     });
 
+    // Gắn sự kiện (Giữ nguyên)
     resultsContainer.querySelectorAll(".add-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
             const index = e.target.dataset.index;
             addLocationToTimeline(searchResults[index]);
+        });
+    });
+    resultsContainer.querySelectorAll(".report-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+            const locationId = parseInt(e.currentTarget.dataset.id);
+            handleReportLocation(locationId);
         });
     });
 }
@@ -324,5 +351,44 @@ async function handleSaveItinerary() {
         msgElement.style.color = "red";
         msgElement.textContent = `Lỗi: ${error.message}`;
         document.getElementById("save-itinerary-btn").disabled = false;
+    }
+}
+
+// (MỚI) HÀM XỬ LÝ BÁO CÁO ĐỊA ĐIỂM (UC11)
+async function handleReportLocation(locationId) {
+    const reason = prompt("Vui lòng nhập lý do báo cáo địa điểm này (ví dụ: đóng cửa, sai thông tin):");
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
+
+    try {
+        const payload = {
+            report_type: 'location', // Đúng theo CSDL
+            location_id: locationId,
+            reason: reason,
+            group_id: null,
+            reported_user_id: null
+        };
+
+        // Dùng chung API báo cáo
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
     }
 }

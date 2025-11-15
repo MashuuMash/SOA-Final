@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đề xuất Chỉnh sửa - Pocket Trip</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-left">
+            <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
+            <ul class="nav-links">
+                <li><a href="index.html">Trang chủ</a></li>
+                <li><a href="groups.html">Tìm bạn đồng hành</a></li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="user-menu" id="user-menu-container">
+                <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
+                <div class="nav-dropdown" id="nav-dropdown-menu">
+                    </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container profile-page">
+        
+        <h2>Đề xuất Chỉnh sửa Địa điểm (UC10)</h2>
+        <p>Đề xuất của bạn sẽ được Moderator xem xét. (Chỉ điền những trường bạn muốn thay đổi).</p>
+        <p id="form-msg"></p>
+        
+        <form id="edit-destination-form" class="profile-form">
+            <input type="hidden" id="location-id">
+
+            <div class="form-group">
+                <label for="name">Tên địa điểm</label>
+                <input type="text" id="name" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="address">Địa chỉ (Address)</label>
+                <input type="text" id="address" placeholder="Ví dụ: 1 Tôn Đức Thắng, Bến Nghé, Quận 1" required>
+                <button type="button" class="cta-button" id="geocode-btn" style="margin-top: 5px; padding: 5px 10px;">Xác thực Địa chỉ</button>
+            </div>
+            
+            <div class="form-group">
+                <label for="description">Mô tả</label>
+                <textarea id="description" placeholder="Mô tả về địa điểm này..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="category">Thể loại</label>
+                <select id="category">
+                    <option value="sightseeing">Tham quan</option>
+                    <option value="food">Ẩm thực</option>
+                    <option value="hotel">Nghỉ ngơi</option>
+                    <option value="other">Khác</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="cost">Chi phí dự kiến (VNĐ)</label>
+                <input type="number" id="cost" value="0">
+            </div>
+
+            <div class="form-group">
+                <label for="duration">Thời gian tham quan (Giờ)</label>
+                <input type="number" id="duration" value="1" step="0.5">
+            </div>
+
+            <input type="hidden" id="latitude">
+            <input type="hidden" id="longitude">
+
+            <button type="submit" class="cta-button" id="submit-btn">Gửi Đề xuất</button>
+        </form>
+    </div>
+
+    <script src="edit_destination.js"></script>
+</body>
+</html>

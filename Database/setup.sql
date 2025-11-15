@@ -13,6 +13,7 @@ CREATE TABLE users (
     phone VARCHAR(20),
     -- Phân quyền cho 3 tác nhân
     role ENUM('Traveler', 'Contributor', 'Moderator') NOT NULL DEFAULT 'Traveler',
+    contribution_points INT NOT NULL DEFAULT 0
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
     -- Các trường cho phép ẩn/hiện
@@ -105,58 +106,61 @@ CREATE TABLE comments (
 );
 
 -- Bảng này đại diện cho 1 "Nhóm" tìm bạn đồng hành
+/* === BẢNG GROUPS (ĐÃ SỬA) === */
+/* Cập nhật cho UC08: Tách biệt nhóm khỏi lộ trình */
 CREATE TABLE groups (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    owner_id INT NOT NULL, -- Người lập nhóm
+    owner_id INT NOT NULL, 
     
-    -- (MỚI) Thông tin riêng của nhóm
+    /* (MỚI) Thông tin riêng của nhóm */
     group_name VARCHAR(255) NOT NULL,
     description TEXT,
     
-    -- (MỚI) Lộ trình có thể có hoặc không
+    /* (SỬA) Lộ trình có thể NULL và không còn UNIQUE */
     itinerary_id INT NULL, 
     
-    -- Bộ lọc (UC08)
+    /* Bộ lọc (UC08) */
     filter_min_age INT DEFAULT 18,
     filter_gender ENUM('any', 'male', 'female') DEFAULT 'any',
     filter_interests TEXT, 
     filter_languages VARCHAR(100), 
     
-    -- (MỚI) Cập nhật Status
-    -- waiting: Đang chờ (Màu xanh lá)
-    -- started: Đã bắt đầu (Màu vàng)
-    -- closed: Chủ nhóm đã đóng
-    -- suspended: Bị admin khóa
+    /* (SỬA) Cập nhật Status ENUM */
     status ENUM('waiting', 'started', 'closed', 'suspended') DEFAULT 'waiting',
     
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
+    /* (SỬA) Cập nhật FOREIGN KEY cho itinerary_id (thành ON DELETE SET NULL) */
     FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE SET NULL,
     FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
--- Bảng báo cáo vi phạm (cho địa điểm và cho nhóm)
+/* === BẢNG REPORTS (ĐÃ SỬA) === */
+/* Cập nhật cho UC13/14: Thêm 'user' và 'comment' */
 CREATE TABLE reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
     reporter_id INT NOT NULL,
     
-    -- Loại báo cáo
-    report_type ENUM('location', 'group', 'user_in_group') NOT NULL,
+    /* (SỬA) Cập nhật ENUM */
+    report_type ENUM('location', 'group', 'user', 'comment') NOT NULL,
     
-    -- ID của đối tượng bị báo cáo
-    location_id INT NULL, -- (UC11)
-    group_id INT NULL,    -- (UC14)
-    reported_user_id INT NULL, -- (UC14)
+    /* ID của đối tượng bị báo cáo */
+    location_id INT NULL,
+    group_id INT NULL,
+    reported_user_id INT NULL,
+    reported_comment_id INT NULL, /* (MỚI) Thêm cột này */
     
     reason TEXT NOT NULL,
-    -- Trạng thái để Moderator xử lý
     status ENUM('new', 'resolved', 'ignored') DEFAULT 'new', 
     
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (reporter_id) REFERENCES users(id),
     FOREIGN KEY (location_id) REFERENCES locations(id),
     FOREIGN KEY (group_id) REFERENCES groups(id),
-    FOREIGN KEY (reported_user_id) REFERENCES users(id)
+    FOREIGN KEY (reported_user_id) REFERENCES users(id),
+    
+    /* (MỚI) Thêm Foreign Key cho comment */
+    FOREIGN KEY (reported_comment_id) REFERENCES comments(id) ON DELETE SET NULL
 );
 
 -- THÊM BẢNG NÀY VÀO CUỐI FILE setup.sql
@@ -174,7 +178,28 @@ CREATE TABLE group_members (
     UNIQUE(group_id, user_id) -- Mỗi người chỉ tham gia 1 lần
 );
 /* --- Dán vào cuối file SOA-Final/Database/setup.sql --- */
-
+/* === (MỚI) BẢNG CHO UC10: ĐỀ XUẤT CHỈNH SỬA === */
+CREATE TABLE location_edit_suggestions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    location_id INT NOT NULL, /* Địa điểm gốc */
+    suggester_id INT NOT NULL, /* Contributor */
+    
+    /* Các trường đề xuất (cho phép NULL nếu không thay đổi) */
+    name VARCHAR(255),
+    description TEXT,
+    address VARCHAR(255),
+    category ENUM('food', 'sightseeing', 'hotel', 'other'),
+    estimated_cost DECIMAL(12, 2),
+    estimated_duration_hours DECIMAL(4, 2),
+    latitude DECIMAL(10, 8),
+    longitude DECIMAL(11, 8),
+    
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    FOREIGN KEY (location_id) REFERENCES locations(id) ON DELETE CASCADE,
+    FOREIGN KEY (suggester_id) REFERENCES users(id) ON DELETE CASCADE
+);
 -- Mật khẩu cho tất cả tài khoản mẫu là: 123456
 -- Hàm SHA2(..., 256) dùng để băm mật khẩu
 

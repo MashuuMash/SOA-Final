@@ -48,6 +48,51 @@ class AddDestinationPayload(BaseModel):
     estimated_cost: float
     estimated_duration_hours: float
 
+class ReviewLocationPayload(BaseModel):
+    location_id: int
+    action: str
+
+class ReviewCommentPayload(BaseModel):
+    report_id: int
+    comment_id: int
+    action: str #
+
+class ReportPayload(BaseModel):
+    report_type: str # 'group' hoặc 'user'
+    reason: str
+    group_id: int
+    reported_user_id: Optional[int] = None
+
+class ReviewGroupReportPayload(BaseModel):
+    report_id: int
+    group_id: int
+    action: str
+
+class ReviewLocationReportPayload(BaseModel):
+    report_id: int
+    location_id: int
+    action: str
+
+# (MỚI) Pydantic model cho UC10
+class SuggestEditPayload(BaseModel):
+    location_id: int
+    name: Optional[str] = None
+    description: Optional[str] = None
+    address: Optional[str] = None
+    category: Optional[str] = None
+    estimated_cost: Optional[float] = None
+    estimated_duration_hours: Optional[float] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+
+class ReviewEditSuggestionPayload(BaseModel):
+    suggestion_id: int
+    location_id: int
+    action: str
+
+class UpdateRolePayload(BaseModel):
+    user_id: int
+    new_role: str
 # --- Khởi tạo và Dịch vụ ---
 gateway = FastAPI(title="API Gateway (BFF)")
 
@@ -98,6 +143,13 @@ async def get_contributor_user(current_user: dict = Depends(get_current_user)):
         )
     return current_user
 
+async def get_moderator_user(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != "Moderator":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chỉ Quản trị viên (Moderator) mới có quyền truy cập."
+        )
+    return current_user
 # --- Các API Authentication (Không đổi) ---
 @gateway.post("/bff/login")
 def bff_login(username: str = Form(...), password: str = Form(...)):
@@ -398,3 +450,259 @@ def bff_add_destination(
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
+# === (MỚI) API 14: UC12 - Admin lấy danh sách địa điểm chờ duyệt ===
+@gateway.get("/bff/admin/pending-locations", dependencies=[Depends(get_moderator_user)])
+def bff_get_pending_locations(current_user: dict = Depends(get_moderator_user)):
+    print(f"Gateway: Admin '{current_user['username']}' đang lấy danh sách chờ duyệt.")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/admin/pending-locations",
+            params={'admin_id': current_user['id']}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 15: UC12 - Admin duyệt/từ chối địa điểm ===
+@gateway.post("/bff/admin/review-location", dependencies=[Depends(get_moderator_user)])
+def bff_review_location(
+    payload: ReviewLocationPayload,
+    current_user: dict = Depends(get_moderator_user)
+):
+    print(f"Gateway: Admin '{current_user['username']}' đang duyệt location: {payload.location_id}")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/admin/review-location",
+            params={'admin_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
+# === (MỚI) API 17: UC13 - Admin lấy danh sách bình luận bị báo cáo ===
+@gateway.get("/bff/admin/pending-comments", dependencies=[Depends(get_moderator_user)])
+def bff_get_pending_comment_reports(current_user: dict = Depends(get_moderator_user)):
+    print(f"Gateway: Admin '{current_user['username']}' đang lấy danh sách báo cáo bình luận.")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/admin/pending-comments",
+            params={'admin_id': current_user['id']}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 18: UC13 - Admin xử lý báo cáo bình luận ===
+@gateway.post("/bff/admin/review-comment", dependencies=[Depends(get_moderator_user)])
+def bff_review_comment(
+    payload: ReviewCommentPayload,
+    current_user: dict = Depends(get_moderator_user)
+):
+    print(f"Gateway: Admin '{current_user['username']}' đang xử lý báo cáo: {payload.report_id}")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/admin/review-comment",
+            params={'admin_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 19: UC14 - Người dùng báo cáo Nhóm/Thành viên ===
+@gateway.post("/bff/reports/create")
+def bff_create_report(
+    payload: ReportPayload,
+    current_user: dict = Depends(get_current_user)
+):
+    print(f"Gateway: User '{current_user['username']}' đang gửi báo cáo (type: {payload.report_type}).")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/reports/create",
+            params={'reporter_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 20: UC14 - Admin lấy danh sách báo cáo Nhóm/User ===
+@gateway.get("/bff/admin/pending-group-reports", dependencies=[Depends(get_moderator_user)])
+def bff_get_pending_group_reports(current_user: dict = Depends(get_moderator_user)):
+    print(f"Gateway: Admin '{current_user['username']}' đang lấy danh sách báo cáo nhóm.")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/admin/pending-group-reports",
+            params={'admin_id': current_user['id']}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 21: UC14 - Admin xử lý báo cáo Nhóm/User ===
+@gateway.post("/bff/admin/review-group-report", dependencies=[Depends(get_moderator_user)])
+def bff_review_group_report(
+    payload: ReviewGroupReportPayload,
+    current_user: dict = Depends(get_moderator_user)
+):
+    print(f"Gateway: Admin '{current_user['username']}' đang xử lý báo cáo nhóm: {payload.report_id}")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/admin/review-group-report",
+            params={'admin_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
+# === (MỚI) API 22: UC11 - Admin lấy danh sách báo cáo Địa điểm ===
+@gateway.get("/bff/admin/pending-location-reports", dependencies=[Depends(get_moderator_user)])
+def bff_get_pending_location_reports(current_user: dict = Depends(get_moderator_user)):
+    print(f"Gateway: Admin '{current_user['username']}' đang lấy danh sách báo cáo địa điểm.")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/admin/pending-location-reports",
+            params={'admin_id': current_user['id']}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 23: UC11 - Admin xử lý báo cáo Địa điểm ===
+@gateway.post("/bff/admin/review-location-report", dependencies=[Depends(get_moderator_user)])
+def bff_review_location_report(
+    payload: ReviewLocationReportPayload,
+    current_user: dict = Depends(get_moderator_user)
+):
+    print(f"Gateway: Admin '{current_user['username']}' đang xử lý báo cáo địa điểm: {payload.report_id}")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/admin/review-location-report",
+            params={'admin_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 24: UC10 - Lấy thông tin 1 địa điểm (cho Contributor) ===
+@gateway.get("/bff/locations/{location_id}", dependencies=[Depends(get_contributor_user)])
+def bff_get_location_details(location_id: int, current_user: dict = Depends(get_contributor_user)):
+    print(f"Gateway: Contributor '{current_user['username']}' đang lấy chi tiết location {location_id}.")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/locations/{location_id}"
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 25: UC10 - Contributor gửi đề xuất chỉnh sửa ===
+@gateway.post("/bff/destinations/suggest-edit", dependencies=[Depends(get_contributor_user)])
+def bff_suggest_location_edit(
+    payload: SuggestEditPayload,
+    current_user: dict = Depends(get_contributor_user)
+):
+    print(f"Gateway: Contributor '{current_user['username']}' đang đề xuất sửa location {payload.location_id}")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/destinations/suggest-edit",
+            params={'suggester_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
+# === (MỚI) API 24: UC10 - Admin lấy danh sách đề xuất chỉnh sửa ===
+@gateway.get("/bff/admin/pending-edit-suggestions", dependencies=[Depends(get_moderator_user)])
+def bff_get_pending_edit_suggestions(current_user: dict = Depends(get_moderator_user)):
+    print(f"Gateway: Admin '{current_user['username']}' đang lấy danh sách đề xuất sửa.")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/admin/pending-edit-suggestions",
+            params={'admin_id': current_user['id']}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 25: UC10 - Admin xử lý đề xuất chỉnh sửa ===
+@gateway.post("/bff/admin/review-edit-suggestion", dependencies=[Depends(get_moderator_user)])
+def bff_review_edit_suggestion(
+    payload: ReviewEditSuggestionPayload,
+    current_user: dict = Depends(get_moderator_user)
+):
+    print(f"Gateway: Admin '{current_user['username']}' đang xử lý đề xuất: {payload.suggestion_id}")
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/admin/review-edit-suggestion",
+            params={'admin_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
+# === (MỚI) API 26: UC15 - Admin lấy danh sách gợi ý Contributor ===
+@gateway.get("/bff/admin/suggested-contributors", dependencies=[Depends(get_moderator_user)])
+def bff_get_suggested_contributors(current_user: dict = Depends(get_moderator_user)):
+    print(f"Gateway: Admin '{current_user['username']}' đang lấy danh sách gợi ý.")
+    try:
+        res = requests.get(
+            f"{AUTH_SERVICE}/auth/admin/suggested-contributors",
+            params={'admin_id': current_user['id']}
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Auth service (8001) không hoạt động.")
+
+# === (MỚI) API 27: UC15 - Admin cập nhật Role ===
+@gateway.post("/bff/admin/update-role", dependencies=[Depends(get_moderator_user)])
+def bff_update_user_role(
+    payload: UpdateRolePayload,
+    current_user: dict = Depends(get_moderator_user)
+):
+    print(f"Gateway: Admin '{current_user['username']}' đang cập nhật role cho user: {payload.user_id}")
+    try:
+        res = requests.post(
+            f"{AUTH_SERVICE}/auth/admin/update-role",
+            params={'admin_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Auth service (8001) không hoạt động.")

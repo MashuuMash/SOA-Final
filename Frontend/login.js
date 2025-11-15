@@ -26,11 +26,17 @@ document.getElementById("login-form").addEventListener("submit", async function(
             localStorage.setItem("access_token", data.access_token);
             localStorage.setItem("user_info", JSON.stringify(data.user));
             
-            // Chuyển đến trang chính
-            window.location.href = "index.html";
+            // (MỚI) Kiểm tra quyền để chuyển hướng đúng trang
+            if (data.user.role === 'Moderator') {
+                // Nếu là Admin -> Vào Dashboard
+                window.location.href = "admin.html";
+            } else {
+                // Nếu là Traveler hoặc Contributor -> Vào Trang chủ
+                window.location.href = "index.html";
+            }
 
         } else {
-            // Hiển thị lỗi từ server (ví dụ: "Sai mật khẩu")
+            // Hiển thị lỗi từ server
             msgElement.textContent = data.detail || data.message || "Đăng nhập thất bại.";
             loginButton.disabled = false;
             loginButton.textContent = "Login";

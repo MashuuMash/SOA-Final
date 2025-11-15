@@ -22,6 +22,8 @@
             color: white; font-weight: bold; margin-top: 10px; 
         }
         .status-waiting { background-color: #28a745; }
+        .status-started { background-color: #ffc107; color: #333; }
+        
         .member-list { list-style: none; padding: 0; }
         .member-item {
             display: flex; align-items: center; justify-content: space-between;
@@ -35,6 +37,22 @@
         .action-bar { margin-top: 30px; text-align: center; }
         .btn-leave { background-color: #dc3545; }
         .btn-leave:hover { background-color: #c82333; }
+
+        /* (SỬA) CSS cho nút báo cáo */
+        .btn-report {
+            font-size: 0.8rem;
+            color: #888;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin-left: 10px;
+        }
+        .btn-report:hover { color: #dc3545; text-decoration: underline; }
+        
+        .group-header .btn-report {
+            float: right;
+            font-size: 0.9rem;
+        }
     </style>
 </head>
 <body>
@@ -43,17 +61,34 @@
             <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
             <ul class="nav-links">
                 <li><a href="index.html">Trang chủ</a></li>
-                <li><a href="groups.html" class="active">Nhóm của tôi</a></li>
+                <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
+                <li><a href="groups.html" class="active">Tìm bạn đồng hành</a></li>
             </ul>
         </div>
+        
         <div class="nav-right">
-            <div class="user-menu"><img src="images/default-avatar.png" id="nav-avatar" class="nav-avatar"></div>
+            <div class="user-menu" id="user-menu-container">
+                <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
+                <div class="nav-dropdown" id="nav-dropdown-menu"></div>
+            </div>
         </div>
+        
     </nav>
 
     <div class="main-container">
         <div class="my-group-container" id="group-content">
-            <p style="text-align: center;">Đang tải thông tin nhóm...</p>
+            <div class="group-header" id="group-header">
+                <h2 id="group-name">Đang tải...</h2>
+                <span id="group-status-badge"></span>
+                <p id="group-description"></p>
+            </div>
+            
+            <h3>Thành viên (<span id="member-count">0</span>)</h3>
+            <ul class="member-list" id="member-list">
+                </ul>
+            
+            <div class="action-bar" id="action-bar">
+                </div>
         </div>
     </div>
 

@@ -175,17 +175,28 @@ function renderTimeline(locations) {
     
     container.innerHTML = "<h3>Timeline Lộ trình</h3>";
     locations.forEach(loc => {
+        
+        // (MỚI) Thêm nút báo cáo địa điểm (UC11)
+        let reportButton = `
+            <span class="comment-actions">
+                <a href="#" class="comment-report-btn" 
+                   onclick="event.preventDefault(); handleReportLocation(${loc.id});">
+                   Báo cáo địa điểm
+                </a>
+            </span>
+        `;
+
         container.innerHTML += `
             <div class="location-item">
                 <div class="location-item-order">${loc.order_index + 1}</div>
-                <div>
-                    <p class="location-name">${loc.name}</p>
+                <div style="flex: 1;"> <p class="location-name">${loc.name}</p>
                     <p class="location-category">
                         (${formatCategory(loc.category)}) - 
                         ${formatCurrency(loc.estimated_cost)} - 
                         ${loc.estimated_duration_hours} giờ
                     </p>
                 </div>
+                ${reportButton} 
             </div>
         `;
     });
@@ -203,9 +214,23 @@ function renderComments(comments) {
     container.innerHTML = "";
     comments.forEach(comment => {
         const authorUsername = comment.author_username || "";
+        
+        // (MỚI) Logic nút báo cáo
+        let reportButton = '';
+        if (loggedInUser.username !== authorUsername) {
+            reportButton = `
+                <span class="comment-actions">
+                    <a href="#" class="comment-report-btn" 
+                       onclick="event.preventDefault(); handleReportComment(${comment.id});">
+                       Báo cáo
+                    </a>
+                </span>
+            `;
+        }
 
         container.innerHTML += `
             <div class="comment">
+                ${reportButton} 
                 <p class="comment-author">
                     <a href="profile.html?username=${authorUsername}" class="profile-link">
                         ${comment.author_name}
@@ -288,5 +313,114 @@ async function handlePostComment(event) {
     } catch (error) {
         msgElement.textContent = `Lỗi: ${error.message}`;
         msgElement.style.color = "red";
+    }
+}
+// (MỚI) HÀM XỬ LÝ BÁO CÁO BÌNH LUẬN (UC13)
+async function handleReportComment(commentId) {
+    const reason = prompt("Vui lòng nhập lý do báo cáo bình luận này:");
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
+
+    try {
+        const payload = {
+            comment_id: commentId,
+            reason: reason
+        };
+
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/comment", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
+    }
+}
+
+// (MỚI) HÀM XỬ LÝ BÁO CÁO ĐỊA ĐIỂM (UC11)
+async function handleReportLocation(locationId) {
+    const reason = prompt("Vui lòng nhập lý do báo cáo địa điểm này (ví dụ: đóng cửa, sai thông tin):");
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
+
+    try {
+        const payload = {
+            report_type: 'location',
+            location_id: locationId,
+            reason: reason
+        };
+
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
+    }
+}
+
+// (MỚI) HÀM XỬ LÝ BÁO CÁO ĐỊA ĐIỂM (UC11)
+async function handleReportLocation(locationId) {
+    const reason = prompt("Vui lòng nhập lý do báo cáo địa điểm này (ví dụ: đóng cửa, sai thông tin):");
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
+
+    try {
+        const payload = {
+            report_type: 'location', // Đúng theo CSDL
+            location_id: locationId,
+            reason: reason,
+            group_id: null, // Không liên quan đến nhóm
+            reported_user_id: null // Không báo cáo user
+        };
+
+        // Dùng chung API báo cáo
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
     }
 }
