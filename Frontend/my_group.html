@@ -1,58 +1,70 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nhóm của tôi - Pocket Trip</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    
-    <script 
-        src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBn7lqzWxQCtPWG80EVSxQl1_7591BzGbU&libraries=maps,marker&v=beta" 
-    async defer>
-    </script>
-    
+
+    <script
+        src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBn7lqzWxQCtPWG80EVSxQl1_7591BzGbU&libraries=maps,marker&v=beta"
+        async defer>
+        </script>
+    <!-- Thêm vào head -->
+    <script type="text/javascript" src="https://api.map4d.vn/sdk/map4d-map/latest/map4d-map.js"></script>
+    <link rel="stylesheet" type="text/css" href="https://api.map4d.vn/sdk/map4d-map/latest/map4d-map.css">
+
     <style>
         /* (SỬA) CSS Bố cục 2 cột */
         .my-group-layout {
             display: flex;
-            max-width: 1600px; /* Rộng hơn */
+            max-width: 1600px;
+            /* Rộng hơn */
             margin: 20px auto;
             padding: 0 40px;
             gap: 30px;
         }
+
         .group-left-panel {
             flex: 1;
             background: #fff;
             padding: 30px;
             border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-            align-self: flex-start; /* Giữ cho cột này không bị kéo dài */
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            align-self: flex-start;
+            /* Giữ cho cột này không bị kéo dài */
         }
+
         .group-right-panel {
             flex: 1;
         }
 
         /* (MỚI) CSS Cho Bản đồ và Lộ trình */
         #map {
-            height: 400px; /* Chiều cao bản đồ */
+            height: 400px;
+            /* Chiều cao bản đồ */
             width: 100%;
             border-radius: 10px;
             background-color: #eee;
             margin-bottom: 20px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
         }
+
         .itinerary-list-container {
             background: #fff;
             padding: 20px;
             border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
         }
+
         .itinerary-list-container h3 {
-             margin-top: 0;
-             border-bottom: 2px solid #007bff;
-             padding-bottom: 5px;
+            margin-top: 0;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 5px;
         }
+
         .location-item-simple {
             display: flex;
             align-items: center;
@@ -60,7 +72,11 @@
             padding: 10px 0;
             border-bottom: 1px solid #f0f0f0;
         }
-        .location-item-simple:last-child { border-bottom: none; }
+
+        .location-item-simple:last-child {
+            border-bottom: none;
+        }
+
         .location-order {
             font-size: 1.2rem;
             font-weight: bold;
@@ -68,38 +84,221 @@
             width: 30px;
             text-align: center;
         }
-        .location-details p { margin: 0; }
-        .location-details .location-name { font-weight: bold; }
-        .location-details .location-meta { font-size: 0.9rem; color: #555; }
-        
-        /* (SỬA) CSS Cũ (giữ nguyên) */
-        .group-header { text-align: center; border-bottom: 2px solid #f0f0f0; padding-bottom: 20px; margin-bottom: 20px; }
-        .group-header h2 { margin: 0; color: #0056b3; }
-        .group-status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; color: white; font-weight: bold; margin-top: 10px; }
-        .status-waiting { background-color: #28a745; }
-        .status-started { background-color: #ffc107; color: #333; }
-        .status-closed { background-color: #6c757d; } /* (MỚI) */
-        
-        .member-list { list-style: none; padding: 0; }
-        .member-item { display: flex; align-items: center; justify-content: space-between; padding: 15px; border-bottom: 1px solid #eee; }
-        .member-info { display: flex; align-items: center; gap: 15px; }
-        .member-avatar { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; }
-        .role-badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 4px; background: #eee; color: #555; }
-        .role-owner { background: #ffd700; color: #333; font-weight: bold; }
-        
-        .action-bar { margin-top: 30px; text-align: center; display: flex; gap: 10px; justify-content: center; }
-        .btn-leave { background-color: #dc3545; }
-        .btn-leave:hover { background-color: #c82333; }
-        .btn-start { background-color: #28a745; } /* (MỚI) */
-        .btn-start:hover { background-color: #218838; }
-        .btn-close { background-color: #17a2b8; } /* (MỚI) */
-        .btn-close:hover { background-color: #117a8b; }
 
-        .btn-report { font-size: 0.8rem; color: #888; cursor: pointer; text-decoration: none; display: inline-block; margin-left: 10px; }
-        .btn-report:hover { color: #dc3545; text-decoration: underline; }
-        .group-header .btn-report { float: right; font-size: 0.9rem; }
+        .location-details p {
+            margin: 0;
+        }
+
+        .location-details .location-name {
+            font-weight: bold;
+        }
+
+        .location-details .location-meta {
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        /* (SỬA) CSS Cũ (giữ nguyên) */
+        .group-header {
+            text-align: center;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+
+        .group-header h2 {
+            margin: 0;
+            color: #0056b3;
+        }
+
+        .group-status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .status-waiting {
+            background-color: #28a745;
+        }
+
+        .status-started {
+            background-color: #ffc107;
+            color: #333;
+        }
+
+        .status-closed {
+            background-color: #6c757d;
+        }
+
+        /* (MỚI) */
+
+        .member-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .member-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .member-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .member-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .role-badge {
+            font-size: 0.8rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: #eee;
+            color: #555;
+        }
+
+        .role-owner {
+            background: #ffd700;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .action-bar {
+            margin-top: 30px;
+            text-align: center;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .btn-leave {
+            background-color: #dc3545;
+        }
+
+        .btn-leave:hover {
+            background-color: #c82333;
+        }
+
+        .btn-start {
+            background-color: #28a745;
+        }
+
+        /* (MỚI) */
+        .btn-start:hover {
+            background-color: #218838;
+        }
+
+        .btn-close {
+            background-color: #17a2b8;
+        }
+
+        /* (MỚI) */
+        .btn-close:hover {
+            background-color: #117a8b;
+        }
+
+        .btn-report {
+            font-size: 0.8rem;
+            color: #888;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin-left: 10px;
+        }
+
+        .btn-report:hover {
+            color: #dc3545;
+            text-decoration: underline;
+        }
+
+        .group-header .btn-report {
+            float: right;
+            font-size: 0.9rem;
+        }
+
+        /* ==== CHAT NHÓM - ĐẸP NHƯ ZALO/FB ==== */
+.group-chat-container {
+    margin-top: 30px;
+    border-top: 2px solid #007bff;
+    padding-top: 20px;
+}
+.group-chat-container h3 {
+    margin: 0 0 15px 0;
+    color: #0056b3;
+}
+.chat-messages {
+    height: 320px;
+    overflow-y: auto;
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid #e0e0e0;
+}
+.chat-message {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border-radius: 18px;
+    max-width: 80%;
+    word-wrap: break-word;
+    clear: both;
+}
+.chat-message.own {
+    background: #007bff;
+    color: white;
+    float: right;
+    border-bottom-right-radius: 4px;
+}
+.chat-message.other {
+    background: #e9ecef;
+    color: #333;
+    float: left;
+    border-bottom-left-radius: 4px;
+}
+.chat-message .sender {
+    font-weight: bold;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+}
+.chat-message .time {
+    font-size: 0.7rem;
+    opacity: 0.8;
+    margin-top: 4px;
+}
+.chat-input-box {
+    display: flex;
+    gap: 10px;
+}
+#chat-input {
+    flex: 1;
+    padding: 12px 15px;
+    border: 1px solid #ddd;
+    border-radius: 25px;
+    font-size: 1rem;
+}
+#send-message-btn {
+    padding: 0 20px;
+    border-radius: 25px;
+}
+#send-message-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
     </style>
 </head>
+
 <body>
     <nav class="main-nav">
         <div class="nav-left">
@@ -119,30 +318,46 @@
     </nav>
 
     <div class="main-container my-group-layout" id="group-content-container">
-        
+
         <div class="group-left-panel" id="group-content">
             <div class="group-header" id="group-header">
                 <h2 id="group-name">Đang tải...</h2>
                 <span id="group-status-badge"></span>
                 <p id="group-description"></p>
             </div>
-            
+
             <h3>Thành viên (<span id="member-count">0</span>)</h3>
             <ul class="member-list" id="member-list">
-                </ul>
-            
-            <div class="action-bar" id="action-bar">
+            </ul>
+            <!-- Thêm ngay sau thẻ </ul> của member-list, trước action-bar -->
+            </ul>
+
+            <!-- ==== KHUNG CHAT MỚI ==== -->
+            <div class="group-chat-container">
+                <h3>Chat nhóm <span id="online-count" style="font-weight:normal; color:#28a745;"></span></h3>
+                <div id="chat-messages" class="chat-messages"></div>
+
+                <div class="chat-input-box">
+                    <input type="text" id="chat-input" placeholder="Nhập tin nhắn..." maxlength="500"
+                        autocomplete="off">
+                    <button id="send-message-btn" class="cta-button small">Gửi</button>
                 </div>
+            </div>
+
+            <div class="action-bar" id="action-bar"></div>
+            <div class="action-bar" id="action-bar">
+            </div>
         </div>
 
         <div class="group-right-panel" id="itinerary-content">
             <div id="map"></div>
             <div class="itinerary-list-container" id="itinerary-locations-list">
-                </div>
+            </div>
         </div>
 
     </div>
 
     <script src="my_group.js"></script>
 </body>
+
 </html>

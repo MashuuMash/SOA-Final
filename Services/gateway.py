@@ -817,3 +817,61 @@ def bff_delete_group(
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
+    
+    # === (MỚI) Pydantic model cho gửi tin nhắn nhóm ===
+class SendGroupMessagePayload(BaseModel):
+    message: str
+
+# ==============================================================
+# 1. LẤY TIN NHẮN NHÓM (polling) – /bff/groups/{group_id}/messages
+# ==============================================================
+@gateway.get("/bff/groups/{group_id}/messages")
+def bff_get_group_messages(
+    group_id: int,
+    after: Optional[int] = Query(0),  # Lấy tin nhắn mới hơn id này
+    current_user: dict = Depends(get_current_user)
+):
+    print(f"Gateway: User '{current_user['username']}' (ID: {current_user['id']}) đang lấy tin nhắn nhóm {group_id} (after={after})")
+    try:
+        res = requests.get(
+            f"{ITINERARY_SERVICE}/itinerary/groups/{group_id}/messages",
+            params={
+                'user_id': current_user['id'],
+                'after': after
+            }
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+
+# ==============================================================
+# 2. GỬI TIN NHẮN MỚI TRONG NHÓM
+# ==============================================================
+@gateway.post("/bff/groups/{group_id}/messages")
+def bff_send_group_message(
+    group_id: int,
+    payload: SendGroupMessagePayload,
+    current_user: dict = Depends(get_current_user)
+):
+    print(f"Gateway: User '{current_user['username']}' (ID: {current_user['id']}) gửi tin nhắn trong nhóm {group_id}")
+    
+    if not payload.message.strip():
+        raise HTTPException(status_code=400, detail="Tin nhắn không được để trống.")
+    if len(payload.message) > 500:
+        raise HTTPException(status_code=400, detail="Tin nhắn tối đa 500 ký tự.")
+    
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/groups/{group_id}/messages",
+            params={'user_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")

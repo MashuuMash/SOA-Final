@@ -203,7 +203,6 @@ CREATE TABLE contribution_logs (
     user_id INT NOT NULL,
     giver_id INT NULL,
     action ENUM(
-        'location_approved',
         'photo_upvoted',
         'itinerary_saved',
         'comment_helpful',
@@ -253,3 +252,17 @@ BEGIN
 END $$
 
 DELIMITER ;
+
+CREATE TABLE group_messages (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    group_id    INT          NOT NULL,
+    user_id     INT          NOT NULL,
+    message     TEXT         NOT NULL,
+    created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    
+    INDEX idx_group_time (group_id, created_at DESC),
+    INDEX idx_after      (group_id, id),
+    
+    FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id)  REFERENCES users(id)   ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
