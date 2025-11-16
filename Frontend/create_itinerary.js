@@ -218,7 +218,6 @@ async function handleAutoSuggest(query) {
     formData.append("query", query);
 
     try {
-        // (MỚI) Gọi endpoint /bff/autosuggest mà bạn vừa tạo
         const res = await fetch("http://127.0.0.1:8000/bff/autosuggest", {
             method: "POST",
             headers: { 'Authorization': `Bearer ${token}` },
@@ -227,39 +226,104 @@ async function handleAutoSuggest(query) {
 
         if (res.ok) {
             const suggestions = await res.json();
-            renderSuggestions(suggestions); // Gửi kết quả cho hàm render
+            console.log("API Response:", suggestions); // Debug
+            
+            // API trả về trực tiếp mảng, không có wrapper 'result'
+            renderSuggestions(suggestions);
         } else {
             resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Lỗi khi tải gợi ý.</div>';
             resultsContainer.style.display = "block";
         }
     } catch (error) {
         console.error("Lỗi autosuggest:", error);
+        resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Lỗi kết nối.</div>';
+        resultsContainer.style.display = "block";
     }
 }
 
-// (MỚI) Hàm 2: Hiển thị danh sách gợi ý (dropdown)
 function renderSuggestions(suggestions) {
     const resultsContainer = document.getElementById("search-results");
 
-    if (suggestions.length === 0) {
+    console.log("Rendering suggestions:", suggestions); // Debug
+
+    // Kiểm tra trực tiếp mảng suggestions
+    if (!suggestions || !Array.isArray(suggestions) || suggestions.length === 0) {
         resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Không tìm thấy gợi ý.</div>';
         resultsContainer.style.display = "block";
         return;
     }
 
     resultsContainer.innerHTML = ""; // Xóa gợi ý cũ
+    
     suggestions.forEach(sug => {
         const item = document.createElement("div");
         item.className = "suggestion-item";
-        item.textContent = sug.name; // Giả sử Map4D trả về { text: "..." }
+        
+        // Tạo HTML structure cho mỗi suggestion
+        item.innerHTML = `
+            <div style="font-weight: bold; margin-bottom: 2px;">${escapeHtml(sug.name)}</div>
+            <div style="color: #666; font-size: 0.9em; margin-bottom: 2px;">
+                ${sug.types && sug.types.length > 0 ? formatTypes(sug.types) : 'Không có loại'}
+            </div>
+            <div style="color: #888; font-size: 0.85em;">${escapeHtml(sug.address || 'Không có địa chỉ')}</div>
+        `;
 
-        // (QUAN TRỌNG) Gắn sự kiện click
+        // Gắn sự kiện click
         item.onclick = () => {
-            handleSuggestionClick(sug.name);
+            handleSuggestionClick(sug);
         };
+        
         resultsContainer.appendChild(item);
     });
     resultsContainer.style.display = "block"; // Hiển thị dropdown
+}
+
+// Helper function để format types cho đẹp hơn
+function formatTypes(types) {
+    if (!types || !Array.isArray(types)) return '';
+    
+    return types.map(type => {
+        // Chuyển đổi từ admin_level_3 thành tên dễ đọc
+        switch(type) {
+            case 'admin_level_3':
+                return 'Quận/Huyện';
+            case 'admin_level_4':
+                return 'Phường/Xã';
+            default:
+                return type;
+        }
+    }).join(', ');
+}
+
+// Helper function để tránh XSS
+function escapeHtml(unsafe) {
+    if (unsafe === null || unsafe === undefined) return '';
+    return unsafe
+        .toString()
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function handleSuggestionClick(suggestion) {
+    console.log("Selected suggestion:", suggestion);
+    
+    // Điền vào ô tìm kiếm
+    const searchInput = document.getElementById("search-input");
+    searchInput.value = suggestion.name;
+    
+    // Ẩn dropdown
+    const resultsContainer = document.getElementById("search-results");
+    resultsContainer.style.display = "none";
+    
+    // Có thể thêm xử lý khác như hiển thị trên bản đồ
+    // suggestion.location.lat, suggestion.location.lng
+    if (suggestion.location) {
+        console.log(`Vị trí: ${suggestion.location.lat}, ${suggestion.location.lng}`);
+        // Thêm code để di chuyển bản đồ đến vị trí này nếu cần
+    }
 }
 
 // (MỚI) Hàm 3: Xử lý khi người dùng nhấp vào một gợi ý
