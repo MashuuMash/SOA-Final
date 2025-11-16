@@ -131,6 +131,9 @@ class SuggestEditPayload(BaseModel):
     estimated_duration_hours: Optional[float] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+
+class GroupActionPayload(BaseModel):
+    group_id: int
 # --- Khởi tạo Service ---
 itinerary_app = FastAPI(title="Itinerary Service")
 itinerary_app.add_middleware(
@@ -297,23 +300,49 @@ def get_public_itineraries(query: Optional[str] = Form(None)):
 
 # --- ENDPOINT 4: Find Location ---
 @itinerary_app.post("/itinerary/find-location")
-def find_location(query: str = Form(...)):
-    print(f"ItineraryService (8004): Nhận yêu cầu tìm địa điểm: query={query}")
+def find_location(
+    query: str = Form(...),
+    # (MỚI) Thêm các bộ lọc tùy chọn
+    category: Optional[str] = Form(None),
+    max_cost: Optional[float] = Form(None),
+    max_duration: Optional[float] = Form(None)
+):
+    print(f"ItineraryService (8004): Nhận yêu cầu tìm địa điểm: query={query}, category={category}, cost={max_cost}")
     conn = get_db_connection()
     if conn is None:
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
     cursor = conn.cursor(dictionary=True)
     try:
         search_query = f"%{query}%"
+        
+        # (SỬA) Xây dựng câu query và tham số một cách linh động
         query_db = """
             SELECT id, name, description, latitude, longitude, 
                    estimated_cost, estimated_duration_hours, category
             FROM locations
             WHERE name LIKE %s AND status = 'active'
-            LIMIT 5
-        """ 
-        cursor.execute(query_db, (search_query,))
+        """
+        params = [search_query]
+        
+        # Thêm các điều kiện lọc nếu chúng được cung cấp
+        if category:
+            query_db += " AND category = %s"
+            params.append(category)
+        
+        if max_cost is not None:
+            query_db += " AND estimated_cost <= %s"
+            params.append(max_cost)
+        
+        if max_duration is not None:
+            query_db += " AND estimated_duration_hours <= %s"
+            params.append(max_duration)
+        
+        query_db += " LIMIT 5" # Vẫn giữ giới hạn 5 kết quả
+        
+        # (SỬA) Thực thi query với danh sách tham số
+        cursor.execute(query_db, tuple(params))
         locations_from_db = cursor.fetchall()
+        
         if locations_from_db:
             print("Cache Hit: Tìm thấy địa điểm trong CSDL.")
             return JSONResponse(content=json.loads(json.dumps(locations_from_db, default=json_converter)))
@@ -436,30 +465,54 @@ def save_favorite(request: SaveFavoriteRequest):
         cursor.close()
         conn.close()
 
-# --- ENDPOINT 7: Post a Comment ---
-@itinerary_app.post("/itinerary/post-comment")
-def post_comment(request: PostCommentRequest):
-    print(f"ItineraryService (8004): User {request.user_id} bình luận lộ trình {request.itinerary_id}")
+# --- API 7: UC08 - Lấy danh sách các nhóm ---
+@itinerary_app.get("/itinerary/groups")
+def get_all_groups(
+    # (MỚI) Thêm tham số Query cho bộ lọc
+    filter_gender: Optional[str] = Query(None) 
+):
+    print(f"ItineraryService (8004): Đang lấy danh sách nhóm, filter_gender={filter_gender}")
     conn = get_db_connection()
     if conn is None:
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
-    cursor = conn.cursor()
-
+    cursor = conn.cursor(dictionary=True)
+    
     try:
-        query = """
-            INSERT INTO comments (user_id, itinerary_id, content, status)
-            VALUES (%s, %s, %s, 'visible')
-        """ 
-        cursor.execute(query, (request.user_id, request.itinerary_id, request.content))
-        conn.commit()
-        return {"status": "success", "message": "Đã đăng bình luận."}
+        # (SỬA) Xây dựng câu query và tham số một cách linh động
+        base_query = """
+            SELECT 
+                g.id, g.group_name, g.description, g.status,
+                g.filter_min_age, g.filter_gender,
+                u.fullname AS owner_name,
+                u.username AS owner_username,
+                i.name AS itinerary_name,
+                i.id AS itinerary_id,
+                (SELECT COUNT(*) FROM group_members gm WHERE gm.group_id = g.id) AS participant_count
+            FROM groups g
+            JOIN users u ON g.owner_id = u.id
+            LEFT JOIN itineraries i ON g.itinerary_id = i.id
+            WHERE g.status IN ('waiting', 'started')
+        """
+        
+        params = []
+        
+        # (MỚI) Thêm logic lọc
+        if filter_gender and filter_gender != 'any':
+            base_query += " AND g.filter_gender = %s"
+            params.append(filter_gender)
+            
+        base_query += " ORDER BY g.created_at DESC"
+        
+        cursor.execute(base_query, tuple(params)) # (SỬA) Gửi params vào
+        groups = cursor.fetchall()
+        return JSONResponse(content=json.loads(json.dumps(groups, default=json_converter)))
     except mysql.connector.Error as err:
-        conn.rollback()
-        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+        print(f"Lỗi truy vấn: {err}")
+        raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
     finally:
         cursor.close()
         conn.close()
-
+        
 # --- API 3 (Bổ sung): Lấy lộ trình đã lưu ---
 @itinerary_app.get("/itinerary/get-saved-itineraries")
 def get_my_saved_itineraries(user_id: int = Query(...)):
@@ -688,7 +741,8 @@ def get_my_group_details(user_id: int = Query(...)):
             SELECT g.*, gm.role as my_role
             FROM group_members gm
             JOIN groups g ON gm.group_id = g.id
-            WHERE gm.user_id = %s
+            WHERE gm.user_id = %s AND g.status NOT IN ('closed', 'suspended') 
+            -- (SỬA) Không lấy nhóm đã đóng hoặc bị treo
         """
         cursor.execute(find_group_query, (user_id,))
         group = cursor.fetchone()
@@ -705,9 +759,23 @@ def get_my_group_details(user_id: int = Query(...)):
         cursor.execute(members_query, (group['id'],))
         members = cursor.fetchall()
         
+        # (MỚI) Lấy thông tin lộ trình (nếu có)
+        locations = []
+        if group['itinerary_id']:
+            locations_query = """
+                SELECT loc.*, il.order_index
+                FROM itinerary_locations il
+                JOIN locations loc ON il.location_id = loc.id
+                WHERE il.itinerary_id = %s
+                ORDER BY il.order_index ASC
+            """
+            cursor.execute(locations_query, (group['itinerary_id'],))
+            locations = cursor.fetchall()
+        
         return JSONResponse(content=json.loads(json.dumps({
             "group": group,
-            "members": members
+            "members": members,
+            "locations": locations # (MỚI) Trả về danh sách địa điểm
         }, default=json_converter)))
     finally:
         cursor.close()
@@ -1316,3 +1384,75 @@ def review_edit_suggestion(payload: ReviewEditSuggestionPayload, admin_id: int =
     except mysql.connector.Error as err:
         conn.rollback(); raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
     finally: cursor.close(); conn.close()
+
+# === (MỚI) API 27: UC08 - Chủ nhóm Bắt đầu hành trình ===
+@itinerary_app.post("/itinerary/groups/start")
+def start_group(payload: GroupActionPayload, owner_id: int = Query(...)):
+    print(f"ItineraryService: Chủ nhóm {owner_id} bắt đầu nhóm {payload.group_id}")
+    conn = get_db_connection()
+    if conn is None: raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor()
+    
+    try:
+        query = "UPDATE groups SET status = 'started' WHERE id = %s AND owner_id = %s AND status = 'waiting'"
+        cursor.execute(query, (payload.group_id, owner_id))
+        conn.commit()
+        
+        if cursor.rowcount == 0:
+             raise HTTPException(status_code=404, detail="Không tìm thấy nhóm, bạn không phải chủ nhóm, hoặc nhóm đã bắt đầu.")
+             
+        return {"status": "success", "message": "Nhóm đã bắt đầu hành trình!"}
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+
+# === (MỚI) API 28: UC08 - Chủ nhóm Kết thúc hành trình ===
+@itinerary_app.post("/itinerary/groups/close")
+def close_group(payload: GroupActionPayload, owner_id: int = Query(...)):
+    print(f"ItineraryService: Chủ nhóm {owner_id} kết thúc nhóm {payload.group_id}")
+    conn = get_db_connection()
+    if conn is None: raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor()
+    
+    try:
+        query = "UPDATE groups SET status = 'closed' WHERE id = %s AND owner_id = %s AND status = 'started'"
+        cursor.execute(query, (payload.group_id, owner_id))
+        conn.commit()
+        
+        if cursor.rowcount == 0:
+             raise HTTPException(status_code=404, detail="Không tìm thấy nhóm, bạn không phải chủ nhóm, hoặc nhóm chưa bắt đầu.")
+             
+        return {"status": "success", "message": "Nhóm đã kết thúc."}
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === (MỚI) API 29: UC08 - Chủ nhóm Hủy nhóm ===
+@itinerary_app.post("/itinerary/groups/delete")
+def delete_group(payload: GroupActionPayload, owner_id: int = Query(...)):
+    print(f"ItineraryService: Chủ nhóm {owner_id} HỦY nhóm {payload.group_id}")
+    conn = get_db_connection()
+    if conn is None: raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor()
+    
+    try:
+        # Nhờ CSDL có ON DELETE CASCADE, các thành viên (group_members) sẽ tự động bị xóa.
+        query = "DELETE FROM groups WHERE id = %s AND owner_id = %s"
+        cursor.execute(query, (payload.group_id, owner_id))
+        conn.commit()
+        
+        if cursor.rowcount == 0:
+             raise HTTPException(status_code=404, detail="Không tìm thấy nhóm hoặc bạn không phải chủ nhóm.")
+             
+        return {"status": "success", "message": "Đã hủy nhóm thành công."}
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()

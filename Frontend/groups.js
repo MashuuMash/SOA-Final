@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
         loggedInUser = JSON.parse(userInfoString);
         updateNavAvatar(loggedInUser.avatar_url);
     } catch (e) { handleAutoLogout(); return; }
-    
+
     // (SỬA) Gọi hàm setupAvatarDropdown với 'role'
     setupAvatarDropdown(loggedInUser.role);
 
@@ -38,26 +38,26 @@ async function checkUserGroupStatus() {
             method: "GET",
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        
+
         if (!res.ok) {
-             loadAllGroups();
-             loadMyPublicItineraries();
-             setupModalEvents();
-             return;
+            loadAllGroups(); // (SỬA) Bỏ tham số
+            loadMyPublicItineraries();
+            setupModalEvents();
+            return;
         }
-        
+
         const data = await res.json();
 
         if (data.in_group) {
             window.location.href = "my_group.html";
         } else {
-            loadAllGroups();
+            loadAllGroups(); // (SỬA) Bỏ tham số
             loadMyPublicItineraries();
             setupModalEvents();
         }
     } catch (error) {
         console.error("Lỗi kiểm tra status:", error);
-        loadAllGroups();
+        loadAllGroups(); // (SỬA) Bỏ tham số
         loadMyPublicItineraries();
         setupModalEvents();
     }
@@ -65,45 +65,57 @@ async function checkUserGroupStatus() {
 
 // --- LOGIC HIỂN THỊ DANH SÁCH NHÓM ---
 
-async function loadAllGroups() {
+// (SỬA) Hàm loadAllGroups đã hoàn thiện
+async function loadAllGroups(filterGender = 'any') { // Mặc định là 'any'
     const container = document.getElementById("groups-list-container");
     container.innerHTML = "<p>Đang tải...</p>";
-    
+
     try {
-        const res = await fetch("http://127.0.0.1:8000/bff/groups", {
+        // (SỬA) Phần này của bạn đã LÀM ĐÚNG
+        let url = "http://127.0.0.1:8000/bff/groups";
+        if (filterGender && filterGender !== 'any') {
+            url += `?filter_gender=${filterGender}`;
+        }
+        const res = await fetch(url, {
             method: "GET",
             headers: { 'Authorization': `Bearer ${token}` }
         });
         
+        // (BỔ SUNG) Phần logic xử lý response bị thiếu
         if (res.ok) {
             const groups = await res.json();
+            
+            // Sắp xếp (logic này đã có trong file groups.js gốc)
             groups.sort((a, b) => {
                 if (a.owner_username === loggedInUser.username) return -1;
                 if (b.owner_username === loggedInUser.username) return 1;
                 return 0;
             });
-            renderGroupsList(groups, container);
+
+            renderGroupsList(groups, container); // Gọi hàm render
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
              throw new Error((await res.json()).detail);
         }
+        // (Kết thúc phần bổ sung)
+
     } catch (error) {
         container.innerHTML = `<p class="error-msg">Lỗi tải danh sách: ${error.message}</p>`;
     }
 }
 
 function renderGroupsList(groups, container) {
-     if (groups.length === 0) {
+    if (groups.length === 0) {
         container.innerHTML = "<p>Hiện chưa có nhóm nào mở. Hãy tạo nhóm mới!</p>";
         return;
     }
-    
+
     container.innerHTML = "";
     groups.forEach(group => {
         let statusClass = group.status === 'waiting' ? 'status-waiting' : 'status-started';
         let statusText = group.status === 'waiting' ? 'Đang chờ' : 'Đã bắt đầu';
-        
+
         let joinButton = `
             <button class="cta-button btn-join" onclick="handleJoinGroup(${group.id})">
                 Tham gia ngay
@@ -111,7 +123,7 @@ function renderGroupsList(groups, container) {
         `;
 
         // (SỬA) Thêm hiển thị lộ trình (nếu có)
-        let itineraryText = group.itinerary_name 
+        let itineraryText = group.itinerary_name
             ? `<a href="itinerary_detail.html?id=${group.itinerary_id}" class="itinerary-link">${group.itinerary_name}</a>`
             : "Chưa có lộ trình cụ thể";
 
@@ -136,7 +148,7 @@ function renderGroupsList(groups, container) {
 }
 
 async function handleJoinGroup(groupId) {
-    if(!confirm("Bạn muốn tham gia nhóm này?")) return;
+    if (!confirm("Bạn muốn tham gia nhóm này?")) return;
 
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/groups/join", {
@@ -150,7 +162,7 @@ async function handleJoinGroup(groupId) {
 
         if (res.ok) {
             alert("Tham gia thành công!");
-            window.location.href = "my_group.html"; 
+            window.location.href = "my_group.html";
         } else {
             const err = await res.json();
             alert(err.detail);
@@ -166,21 +178,25 @@ function setupModalEvents() {
     const modal = document.getElementById("create-group-modal");
     const openBtn = document.getElementById("open-create-group-modal");
     const closeBtn = document.getElementById("close-modal-btn");
-    
+
     if (openBtn) {
         openBtn.onclick = () => { modal.style.display = "block"; }
     }
     if (closeBtn) {
         closeBtn.onclick = () => { modal.style.display = "none"; }
     }
-    
+
     window.onclick = (event) => {
         if (event.target == modal) {
             modal.style.display = "none";
         }
     }
-    
+
     document.getElementById("create-group-form").addEventListener("submit", handleCreateGroup);
+    document.getElementById("filter-apply-btn").addEventListener("click", () => {
+        const genderFilter = document.getElementById("filter-gender").value;
+        loadAllGroups(genderFilter); // Gọi lại hàm load với bộ lọc
+    });
 }
 
 // (SỬA) HÀM NÀY ĐÃ CÓ CODE
@@ -192,10 +208,10 @@ async function loadMyPublicItineraries() {
         });
         if (res.ok) {
             const itineraries = await res.json();
-            myPublicItineraries = itineraries.filter(it => it.is_public); 
-            
+            myPublicItineraries = itineraries.filter(it => it.is_public);
+
             const selectBox = document.getElementById("group-itinerary-id");
-            selectBox.innerHTML = '<option value="">Không dùng (Tự do)</option>'; 
+            selectBox.innerHTML = '<option value="">Không dùng (Tự do)</option>';
             myPublicItineraries.forEach(it => {
                 selectBox.innerHTML += `<option value="${it.id}">${it.name}</option>`;
             });
@@ -211,14 +227,14 @@ async function handleCreateGroup(event) {
     const submitButton = document.getElementById("create-group-btn");
 
     const itineraryIdValue = document.getElementById("group-itinerary-id").value;
-    
+
     const payload = {
         group_name: document.getElementById("group-name").value,
         description: document.getElementById("group-description").value,
         itinerary_id: itineraryIdValue ? parseInt(itineraryIdValue) : null,
         filter_gender: document.getElementById("group-gender").value
     };
-    
+
     if (payload.group_name.length < 5) {
         msgElement.style.color = "red";
         msgElement.textContent = "Tên nhóm phải có ít nhất 5 ký tự.";
@@ -227,17 +243,17 @@ async function handleCreateGroup(event) {
 
     submitButton.disabled = true;
     msgElement.textContent = "Đang tạo nhóm...";
-    
+
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/groups/create", {
             method: "POST",
             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-        
+
         if (res.ok) {
             alert("Tạo nhóm thành công!");
-            window.location.href = "my_group.html"; 
+            window.location.href = "my_group.html";
         } else {
             const err = await res.json();
             throw new Error(err.detail);
@@ -284,7 +300,7 @@ function setupAvatarDropdown(role) {
         </button>
     `;
     dropdownMenu.innerHTML = menuHtml;
-    
+
     const avatar = document.getElementById("nav-avatar");
     avatar.addEventListener("click", (e) => {
         e.stopPropagation();

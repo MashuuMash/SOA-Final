@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tạo lộ trình mới - Pocket Trip</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    
-    <script 
-        src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAcsKJAHHFPFfQap6yB72dZLjoIe-mJw5k&callback=initMap&libraries=maps,marker&v=beta" 
-    async defer>
-    </script>
-    
+    <link rel="stylesheet" href="https://api.map4d.vn/sdk/map-gl/2.0.0/map4d.min.css">
+    <script src="https://api.map4d.vn/sdk/map/js?version=3.0&key=a3f28e37be60c896be742406dd02ec56&callback=initMap"
+        async defer></script>
+
     <style>
         .creator-container {
             display: flex;
@@ -20,11 +19,25 @@
             margin: 20px auto;
             padding: 0 40px;
         }
-        .creator-form { flex: 2; }
-        .creator-timeline { flex: 3; }
-        
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; font-weight: bold; margin-bottom: 8px; }
+
+        .creator-form {
+            flex: 2;
+        }
+
+        .creator-timeline {
+            flex: 3;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
         .form-group input[type="text"],
         .form-group textarea {
             width: 100%;
@@ -34,18 +47,30 @@
             font-size: 1rem;
             box-sizing: border-box;
         }
-        .form-group textarea { min-height: 100px; }
-        .form-group-checkbox { display: flex; align-items: center; gap: 10px; }
-        
-        #timeline-locations, #search-results {
+
+        .form-group textarea {
+            min-height: 100px;
+        }
+
+        .form-group-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #timeline-locations,
+        #search-results {
             background-color: #f8f9fa;
             border: 1px solid #e0e0e0;
             border-radius: 8px;
             padding: 20px;
             min-height: 100px;
         }
-        #search-results { margin-top: 15px; }
-        
+
+        #search-results {
+            margin-top: 15px;
+        }
+
         .location-item {
             display: flex;
             justify-content: space-between;
@@ -56,23 +81,53 @@
             border-radius: 4px;
             margin-bottom: 10px;
         }
-        .location-item p { margin: 0; }
-        .location-item .location-name { font-weight: bold; }
-        .location-item .location-category { font-size: 0.9rem; color: #555; }
-        
-        .location-item button, .save-button {
+
+        .location-item p {
+            margin: 0;
+        }
+
+        .location-item .location-name {
+            font-weight: bold;
+        }
+
+        .location-item .location-category {
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .location-item button,
+        .save-button {
             padding: 8px 12px;
             border: none;
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
         }
-        .location-item .add-btn { background-color: #28a745; color: white; }
-        .location-item .remove-btn { background-color: #dc3545; color: white; }
-        .save-button { background-color: #007bff; color: white; font-size: 1.1rem; width: 100%; }
-        
-        #timeline-locations h4 { margin-top: 0; }
-        .placeholder { color: #888; }
+
+        .location-item .add-btn {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .location-item .remove-btn {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .save-button {
+            background-color: #007bff;
+            color: white;
+            font-size: 1.1rem;
+            width: 100%;
+        }
+
+        #timeline-locations h4 {
+            margin-top: 0;
+        }
+
+        .placeholder {
+            color: #888;
+        }
 
         /* (MỚI) CSS cho bản đồ */
         #map {
@@ -82,9 +137,9 @@
             margin-bottom: 20px;
             background-color: #eee;
         }
-
     </style>
 </head>
+
 <body>
     <nav class="main-nav">
         <div class="nav-left">
@@ -98,7 +153,7 @@
         <div class="nav-right">
             <div class="user-menu" id="user-menu-container">
                 <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
-                
+
                 <div class="nav-dropdown" id="nav-dropdown-menu">
                     <a href="profile.html" class="dropdown-item">
                         <i class="fas fa-user"></i> Trang cá nhân
@@ -112,15 +167,15 @@
     </nav>
 
     <div class="creator-container">
-        
+
         <div class="creator-form">
             <h3>Thông tin lộ trình (UC06)</h3>
-            
+
             <div class="form-group">
                 <label for="itinerary-name">Tên lộ trình</label>
                 <input type="text" id="itinerary-name" placeholder="Ví dụ: Ăn vặt Sài Gòn 4 tiếng">
             </div>
-            
+
             <div class="form-group">
                 <label for="itinerary-description">Mô tả</label>
                 <textarea id="itinerary-description" placeholder="Mô tả ngắn về chuyến đi của bạn..."></textarea>
@@ -130,7 +185,7 @@
                 <input type="checkbox" id="itinerary-public" name="is_public">
                 <label for="itinerary-public">Đăng công khai (Cho phép người khác xem)</label>
             </div>
-            
+
             <hr>
             <button class="save-button" id="save-itinerary-btn">
                 <i class="fas fa-save"></i> Lưu lộ trình
@@ -140,18 +195,19 @@
 
         <div class="creator-timeline">
             <h3>Tùy chỉnh lộ trình (UC05)</h3>
-            
+
             <div id="map"></div>
-            
-            <div class="form-group">
-                <label for="location-search">Tìm và thêm địa điểm</label>
+
+            <div class="form-group" style="position: relative;">
+                <label for="location-search-input">Tìm và thêm địa điểm</label>
                 <input type="text" id="location-search-input" placeholder="Gõ tên địa điểm (ví dụ: Dinh Độc Lập)">
+
+                <div id="search-results"></div>
             </div>
-            
             <div id="search-results">
-                 <p class="placeholder">Kết quả tìm kiếm sẽ hiện ở đây...</p>
+                <p class="placeholder">Kết quả tìm kiếm sẽ hiện ở đây...</p>
             </div>
-            
+
             <hr>
 
             <h4>Timeline Lộ trình:</h4>
@@ -159,9 +215,27 @@
                 <p class="placeholder">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>
             </div>
         </div>
-        
-    </div>
 
+    </div>
+    <div id="report-modal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <span class="close-btn" id="close-report-modal">&times;</span>
+            <h3>Báo cáo địa điểm (UC11)</h3>
+            <p>Bạn đang báo cáo địa điểm: <strong id="report-location-name"></strong></p>
+            <form id="report-form">
+                <div class="form-group">
+                    <label for="report-reason">Vui lòng nhập lý do:</label>
+                    <textarea id="report-reason" placeholder="Ví dụ: Địa điểm đã đóng cửa, sai thông tin, spam..."
+                        required style="width: 100%; min-height: 80px;"></textarea>
+                </div>
+                <input type="hidden" id="report-location-id">
+                <button type="submit" class="cta-button" id="submit-report-btn">Gửi báo cáo</button>
+                <p id="report-msg"></p>
+            </form>
+        </div>
+    </div>
     <script src="create_itinerary.js"></script>
+
 </body>
+
 </html>

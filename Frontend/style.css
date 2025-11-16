@@ -975,3 +975,23 @@ body.login-page {
 .location-item .edit-btn:hover {
     color: #007bff;
 }
+
+/* (MỚI) Thêm vào bên trong thẻ <style> */
+.filter-container {
+    display: flex;
+    gap: 15px;
+    margin-top: 10px;
+}
+.filter-container .form-group {
+    flex: 1; /* Cho các trường co giãn đều */
+    margin-bottom: 10px;
+}
+.filter-container .form-group label {
+    font-size: 0.9rem; /* Chữ nhỏ hơn */
+    margin-bottom: 4px;
+}
+.filter-container input,
+.filter-container select {
+    padding: 8px !important; /* Ghi đè padding cũ */
+    font-size: 0.9rem;
+}

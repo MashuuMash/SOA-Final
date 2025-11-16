@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Form, Depends, HTTPException, status, Request
+from fastapi import FastAPI, Form, Depends, HTTPException, Query, status, Request
 from typing import Optional, List, Dict # (Sửa)
 from enum import Enum # (Mới)
 import requests
@@ -93,6 +93,10 @@ class ReviewEditSuggestionPayload(BaseModel):
 class UpdateRolePayload(BaseModel):
     user_id: int
     new_role: str
+
+class GroupActionPayload(BaseModel):
+    group_id: int
+
 # --- Khởi tạo và Dịch vụ ---
 gateway = FastAPI(title="API Gateway (BFF)")
 
@@ -226,12 +230,28 @@ def bff_get_public_itineraries(
 @gateway.post("/bff/find-location")
 def bff_find_location(
     query: str = Form(...),
+    # (MỚI) Thêm các bộ lọc để nhận từ Frontend
+    category: Optional[str] = Form(None),
+    max_cost: Optional[float] = Form(None),
+    max_duration: Optional[float] = Form(None),
     current_user: dict = Depends(get_current_user)
 ):
-    # ... (Giữ nguyên)
-    payload = { "query": query }
+    
+    # (SỬA) Gói tất cả dữ liệu vào payload để chuyển tiếp
+    payload = { 
+        "query": query,
+        "category": category,
+        "max_cost": max_cost,
+        "max_duration": max_duration
+    }
+    
+    # Lọc ra những giá trị None để không gửi chúng đi
+    payload = {k: v for k, v in payload.items() if v is not None}
+
     try:
+        # (SỬA) Gửi 'data' thay vì 'payload' (vì đây là Form)
         res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location", data=payload)
+        
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
@@ -364,17 +384,29 @@ def bff_create_group_from_modal(
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
 @gateway.get("/bff/groups")
-def bff_get_groups(current_user: dict = Depends(get_current_user)):
-    # ... (Giữ nguyên)
+@gateway.get("/bff/groups")
+def bff_get_groups(
+    # (MỚI) Thêm tham số Query để nhận từ Frontend
+    filter_gender: Optional[str] = Query(None), 
+    current_user: dict = Depends(get_current_user)
+):
+    
+    # (MỚI) Chuẩn bị params để gửi đi
+    params = {}
+    if filter_gender:
+        params['filter_gender'] = filter_gender
+
     try:
-        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/groups")
+        # (SỬA) Gửi params đến Itinerary Service
+        res = requests.get(f"{ITINERARY_SERVICE}/itinerary/groups", params=params)
+        
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
 
-# ... (Giữ nguyên các API 8, 9, 10, 11 cho my-group)
 @gateway.get("/bff/groups/my-status")
 def bff_get_my_group_status(current_user: dict = Depends(get_current_user)):
     try:
@@ -408,6 +440,9 @@ def bff_get_my_group_details(current_user: dict = Depends(get_current_user)):
     try:
         res = requests.get(f"{ITINERARY_SERVICE}/itinerary/groups/my-group-details", params={'user_id': current_user['id']})
         if res.status_code != 200:
+            # (SỬA) Chuyển hướng về trang groups nếu không tìm thấy
+            if res.status_code == 404:
+                return JSONResponse(status_code=404, content={"detail": "Không tìm thấy nhóm"})
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
     except requests.ConnectionError:
@@ -706,3 +741,57 @@ def bff_update_user_role(
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service (8001) không hoạt động.")
+
+# === (MỚI) API 28: UC08 - Chủ nhóm Bắt đầu hành trình ===
+@gateway.post("/bff/groups/start")
+def bff_start_group(
+    payload: GroupActionPayload,
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/groups/start",
+            params={'owner_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 29: UC08 - Chủ nhóm Kết thúc hành trình ===
+@gateway.post("/bff/groups/close")
+def bff_close_group(
+    payload: GroupActionPayload,
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/groups/close",
+            params={'owner_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# === (MỚI) API 30: UC08 - Chủ nhóm Hủy nhóm ===
+@gateway.post("/bff/groups/delete")
+def bff_delete_group(
+    payload: GroupActionPayload,
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/groups/delete",
+            params={'owner_id': current_user['id']},
+            json=payload.model_dump()
+        )
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
