@@ -448,6 +448,28 @@ def bff_get_my_group_details(current_user: dict = Depends(get_current_user)):
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Service unavailable")
 
+# === (MỚI) API CHO AUTOSUGGEST (Bị thiếu) ===
+@gateway.post("/bff/autosuggest")
+def bff_autosuggest(
+    query: str = Form(...),
+    current_user: dict = Depends(get_current_user) # Xác thực người dùng
+):
+    print(f"Gateway: User '{current_user['username']}' đang autosuggest: {query}")
+    try:
+        # Chuyển tiếp yêu cầu đến Map Service (port 8003)
+        res = requests.post(
+            f"{MAP_SERVICE}/map/autosuggest", 
+            json={"query": query}
+        )
+        
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        
+        return res.json()
+        
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Map service (8003) không hoạt động.")
+    
 # === (MỚI) API 12: UC09 - Geocode một địa chỉ ===
 @gateway.post("/bff/geocode")
 def bff_geocode(

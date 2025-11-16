@@ -81,25 +81,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // 3. Gắn sự kiện cho các thành phần của trang
     const searchInput = document.getElementById("location-search-input");
     const saveButton = document.getElementById("save-itinerary-btn");
-
-    // Lấy các bộ lọc (đã thêm từ lần trước)
-    const filterCategory = document.getElementById("filter-category");
-    const filterCost = document.getElementById("filter-cost");
-    const filterDuration = document.getElementById("filter-duration");
-
-    // Hàm chung để gọi khi filter thay đổi
-    const triggerSearch = () => {
+    searchInput.addEventListener("input", () => {
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
-            handleLocationSearch(searchInput.value);
+            // (SỬA) Gọi trực tiếp autosuggest thay vì triggerSearch
+            handleAutoSuggest(searchInput.value);
         }, 500);
-    };
-
-    // Gắn sự kiện cho ô tìm kiếm và các bộ lọc
-    searchInput.addEventListener("input", triggerSearch);
-    filterCategory.addEventListener("change", triggerSearch);
-    filterCost.addEventListener("input", triggerSearch);
-    filterDuration.addEventListener("input", triggerSearch);
+    });
 
     saveButton.addEventListener("click", handleSaveItinerary);
 
@@ -231,7 +219,7 @@ async function handleAutoSuggest(query) {
 
     try {
         // (MỚI) Gọi endpoint /bff/autosuggest mà bạn vừa tạo
-        const res = await fetch("http://127.0.0.1:8000/bff/autosuggest", { 
+        const res = await fetch("http://127.0.0.1:8000/bff/autosuggest", {
             method: "POST",
             headers: { 'Authorization': `Bearer ${token}` },
             body: formData
@@ -252,7 +240,7 @@ async function handleAutoSuggest(query) {
 // (MỚI) Hàm 2: Hiển thị danh sách gợi ý (dropdown)
 function renderSuggestions(suggestions) {
     const resultsContainer = document.getElementById("search-results");
-    
+
     if (suggestions.length === 0) {
         resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Không tìm thấy gợi ý.</div>';
         resultsContainer.style.display = "block";
@@ -263,11 +251,11 @@ function renderSuggestions(suggestions) {
     suggestions.forEach(sug => {
         const item = document.createElement("div");
         item.className = "suggestion-item";
-        item.textContent = sug.text; // Giả sử Map4D trả về { text: "..." }
-        
+        item.textContent = sug.name; // Giả sử Map4D trả về { text: "..." }
+
         // (QUAN TRỌNG) Gắn sự kiện click
         item.onclick = () => {
-            handleSuggestionClick(sug.text);
+            handleSuggestionClick(sug.name);
         };
         resultsContainer.appendChild(item);
     });
@@ -283,19 +271,11 @@ async function handleSuggestionClick(selectedText) {
     searchInput.value = ""; // Xóa ô tìm kiếm
     resultsContainer.innerHTML = "";
     resultsContainer.style.display = "none";
-    
+
     // 2. (QUAN TRỌNG) Gọi API "Tìm kiếm đầy đủ" (find-location)
     // Đây chính là bước kích hoạt logic "Cache-Miss" và "Lưu vào CSDL" của bạn
     const formData = new FormData();
     formData.append("query", selectedText);
-    
-    // Gửi kèm các bộ lọc
-    const category = document.getElementById("filter-category").value;
-    const cost = document.getElementById("filter-cost").value;
-    const duration = document.getElementById("filter-duration").value;
-    if (category) formData.append("category", category);
-    if (cost) formData.append("max_cost", parseFloat(cost));
-    if (duration) formData.append("max_duration", parseFloat(duration));
 
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/find-location", {
@@ -308,7 +288,7 @@ async function handleSuggestionClick(selectedText) {
             const locations = await res.json();
             if (locations.length > 0) {
                 // (MỚI) Tự động thêm địa điểm đầu tiên vào timeline
-                addLocationToTimeline(locations[0]); 
+                addLocationToTimeline(locations[0]);
             } else {
                 alert("Không tìm thấy chi tiết cho địa điểm này.");
             }
@@ -378,7 +358,7 @@ function renderTimeline() {
     if (timelineLocations.length === 0) {
         timelineContainer.innerHTML = '<p class="placeholder">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>';
     } else {
-        timelineContainer.innerHTML = ""; 
+        timelineContainer.innerHTML = "";
         timelineLocations.forEach((loc, index) => {
             container.innerHTML += `
                 <div class="location-item">
@@ -405,7 +385,7 @@ function renderTimeline() {
             removeLocationFromTimeline(locationId);
         });
     });
-    
+
     // (MỚI) Gắn sự kiện cho nút báo cáo trong timeline
     timelineContainer.querySelectorAll(".report-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
@@ -413,7 +393,7 @@ function renderTimeline() {
             handleReportLocation(locationId); // Gọi hàm modal
         });
     });
-    
+
     updateMapMarkers(timelineLocations, true);
 }
 
@@ -485,10 +465,10 @@ async function handleSaveItinerary() {
 // (THAY THẾ) hàm handleReportLocation
 function handleReportLocation(locationId) {
     const modal = document.getElementById("report-modal");
-    
+
     // (SỬA) Chỉ tìm trong timelineLocations
-    const location = timelineLocations.find(loc => loc.id === locationId); 
-    
+    const location = timelineLocations.find(loc => loc.id === locationId);
+
     if (!location) {
         alert("Lỗi: Không tìm thấy thông tin địa điểm.");
         return;
@@ -499,6 +479,6 @@ function handleReportLocation(locationId) {
     document.getElementById("report-location-id").value = location.id;
     document.getElementById("report-reason").value = "";
     document.getElementById("report-msg").textContent = "";
-    
+
     modal.style.display = "block";
 }

@@ -1,4 +1,5 @@
-# (NỘI DUNG MỚI CHO: SOA-Final/Services/map_service.py - Quay về v2.0)
+# (NỘI DUNG MỚI HOÀN TOÀN CHO: SOA-Final/Services/map_service.py)
+# ĐÃ SỬA LẠI ĐÚNG ENDPOINT (Thêm /map/ vào)
 
 import requests
 from fastapi import FastAPI, HTTPException, Body
@@ -9,7 +10,7 @@ from typing import Optional
 
 # --- 1. Cấu hình để đọc API Key từ file key.env ---
 class Settings(BaseSettings):
-    MAP4D_API_KEY: str # Vẫn đọc key từ key.env
+    MAP4D_API_KEY: str
 
     class Config:
         env_file = "key.env"
@@ -25,7 +26,7 @@ except Exception as e:
     MAP4D_API_KEY = None
 
 # --- 2. Khởi tạo FastAPI Service ---
-map_app = FastAPI(title="Map Service (Map4D v2.0)")
+map_app = FastAPI(title="Map Service (Map4D v3.0)")
 
 map_app.add_middleware(
     CORSMiddleware,
@@ -35,8 +36,12 @@ map_app.add_middleware(
     allow_headers=["*"],
 )
 
-# --- 3. (SỬA) Định nghĩa các URL của Map4D v2.0 ---
-MAP4D_API_BASE = "https://api.map4d.vn/sdk/v2" 
+# --- 3. (SỬA) Định nghĩa các URL của Map4D v3.0 ---
+# (SỬA LẠI LẦN NỮA ĐỂ BAO GỒM /map/ THEO TÀI LIỆU)
+GEOCODE_URL = "https://api.map4d.vn/sdk/geocode"
+TEXTSEARCH_URL = "https://api.map4d.vn/sdk/textsearch"
+AUTOSUGGEST_URL = "https://api.map4d.vn/sdk/autosuggest"
+
 
 # --- 4. Định nghĩa các model Pydantic cho dữ liệu vào ---
 class GeocodeRequest(BaseModel):
@@ -45,28 +50,23 @@ class GeocodeRequest(BaseModel):
 class PlacesRequest(BaseModel):
     query: str
 
-# === ENDPOINT 1: GEOCODING (Map4D v2.0) ===
+# === ENDPOINT 1: GEOCODING ===
 @map_app.post("/map/geocode")
 async def geocode_address(request_data: GeocodeRequest):
     if not MAP4D_API_KEY:
         raise HTTPException(status_code=500, detail="Map4D API Key không được cấu hình.")
     
-    # (SỬA) API v2.0 dùng 'text' và 'count'
     params = {
-        'text': request_data.address,
-        'count': 1
-    }
-    # (SỬA) API v2.0 dùng 'x-api-key' header
-    headers = {
-        'x-api-key': MAP4D_API_KEY
+        'key': MAP4D_API_KEY,
+        'address': request_data.address
     }
     
     try:
-        res = requests.get(f"{MAP4D_API_BASE}/geocode", params=params, headers=headers)
+        res = requests.get(GEOCODE_URL, params=params) # (SỬA) Dùng URL mới
         res.raise_for_status() 
         data = res.json()
         
-        if data.get('code') == 'ok' and data.get('result') and len(data['result']) > 0:
+        if data.get('result') and len(data['result']) > 0:
             result = data['result'][0]
             location = result['location'] 
             formatted_address = result.get('address', 'Không có địa chỉ')
@@ -83,26 +83,23 @@ async def geocode_address(request_data: GeocodeRequest):
     except requests.RequestException as e:
         raise HTTPException(status_code=503, detail=f"Lỗi kết nối đến Map4D Geocoding API: {e}")
 
-# === ENDPOINT 2: PLACES SEARCH (Map4D v2.0) ===
+# === ENDPOINT 2: PLACES SEARCH ===
 @map_app.post("/map/places-search")
 async def places_search(request_data: PlacesRequest):
     if not MAP4D_API_KEY:
         raise HTTPException(status_code=500, detail="Map4D API Key không được cấu hình.")
 
     params = {
-        'text': request_data.query,
-        'types': 'point' # Chỉ tìm địa điểm
-    }
-    headers = {
-        'x-api-key': MAP4D_API_KEY
+        'key': MAP4D_API_KEY,
+        'text': request_data.query
     }
 
     try:
-        res = requests.get(f"{MAP4D_API_BASE}/textsearch", params=params, headers=headers)
+        res = requests.get(TEXTSEARCH_URL, params=params) # (SỬA) Dùng URL mới
         res.raise_for_status()
         data = res.json()
         
-        if data.get('code') == 'ok' and data.get('result') and len(data['result']) > 0:
+        if data.get('result') and len(data['result']) > 0:
             candidate = data['result'][0]
             return {
                 "status": "success",
@@ -118,26 +115,28 @@ async def places_search(request_data: PlacesRequest):
     except requests.RequestException as e:
         raise HTTPException(status_code=503, detail=f"Lỗi kết nối đến Map4D Places API: {e}")
 
-# === ENDPOINT 3
+# === ENDPOINT 3: AUTOSUGGEST ===
 @map_app.post("/map/autosuggest")
-async def autosuggest(request_data: PlacesRequest): # Dùng lại model PlacesRequest
+async def autosuggest(request_data: PlacesRequest): 
     if not MAP4D_API_KEY:
         raise HTTPException(status_code=500, detail="Map4D API Key không được cấu hình.")
     
-    params = {'text': request_data.query}
-    headers = {'x-api-key': MAP4D_API_KEY}
+    params = {
+        'key': MAP4D_API_KEY,
+        'text': request_data.query
+    }
     
     try:
-        # (MỚI) Gọi đến endpoint /autosuggest của Map4D
-        res = requests.get(f"{MAP4D_API_BASE}/autosuggest", params=params, headers=headers)
+        res = requests.get(AUTOSUGGEST_URL, params=params) # (SỬA) Dùng URL mới
         res.raise_for_status()
         data = res.json()
         
-        if data.get('code') == 'ok' and data.get('result'):
-            # Chỉ trả về danh sách gợi ý
+        if data.get('result'):
             return data['result']
         else:
-            return [] # Trả về mảng rỗng nếu không có gợi ý
+            # Đây là nơi in ra lỗi
+            print(f"Map4D Autosuggest Error Response: {data}")
+            return [] # Trả về mảng rỗng
             
     except requests.RequestException as e:
         print(f"Lỗi Autosuggest: {e}")
