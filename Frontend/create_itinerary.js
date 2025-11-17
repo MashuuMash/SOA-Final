@@ -112,62 +112,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // (GIỮ NGUYÊN) Listener cho nút Save
     document.getElementById("save-itinerary-btn").addEventListener("click", handleSaveItinerary);
 
-
-    reportForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        // ... (Giữ nguyên logic submit của reportForm) ...
-        const msgElement = document.getElementById("report-msg");
-        const submitButton = document.getElementById("submit-report-btn");
-
-        const locationId = document.getElementById("report-location-id").value;
-        const reason = document.getElementById("report-reason").value;
-
-        if (reason.length < 5) {
-            msgElement.style.color = "red";
-            msgElement.textContent = "Lý do báo cáo phải có ít nhất 5 ký tự.";
-            return;
-        }
-
-        submitButton.disabled = true;
-        msgElement.textContent = "Đang gửi...";
-
-        try {
-            const payload = {
-                report_type: 'location',
-                location_id: parseInt(locationId),
-                reason: reason,
-                group_id: null,
-                reported_user_id: null
-            };
-
-            const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
-                method: "POST",
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-                msgElement.style.color = "green";
-                msgElement.textContent = "Báo cáo đã được gửi. Cảm ơn bạn!";
-                setTimeout(() => {
-                    reportModal.style.display = "none";
-                }, 2000);
-            } else if (res.status === 401) {
-                handleAutoLogout();
-            } else {
-                throw new Error((await res.json()).detail);
-            }
-        } catch (error) {
-            msgElement.style.color = "red";
-            msgElement.textContent = `Lỗi: ${error.message}`;
-        } finally {
-            submitButton.disabled = false;
-        }
-    });
-
     // --- (MỚI) Logic cho Details Modal (UC4) ---
     const detailsModal = document.getElementById("details-modal");
     document.getElementById("close-details-modal").onclick = () => {
@@ -178,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
             detailsModal.style.display = "none";
         }
     });
-
+    
     // === (MỚI) LOGIC CHO EDIT ITEM MODAL (Yêu cầu 5) ===
     const editItemModal = document.getElementById("edit-item-modal");
     const editItemForm = document.getElementById("edit-item-form");
