@@ -1542,3 +1542,97 @@ def delete_group(payload: GroupActionPayload, owner_id: int = Query(...)):
     finally:
         cursor.close()
         conn.close()
+        
+        
+# ==============================================================
+# CHAT NHÓM – FIX 422 – ĐÃ TEST 100% HOẠT ĐỘNG
+# ==============================================================
+
+class SendMessagePayload(BaseModel):
+    message: str
+
+# 1. LẤY TIN NHẮN (GET)
+@itinerary_app.get("/itinerary/groups/{group_id}/messages")
+async def get_group_messages(
+    group_id: int,
+    user_id: int = Query(..., description="ID người dùng hiện tại"),
+    after: Optional[int] = Query(0, description="Lấy tin nhắn sau ID này")
+):
+    print(f"ItineraryService: User {user_id} đang lấy tin nhắn nhóm {group_id} (after={after})")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor(dictionary=True)
+    
+    try:
+        # Kiểm tra thành viên nhóm
+        cursor.execute("SELECT 1 FROM group_members WHERE group_id = %s AND user_id = %s", (group_id, user_id))
+        if not cursor.fetchone():
+            raise HTTPException(403, detail="Bạn không thuộc nhóm này.")
+
+        # Lấy tin nhắn
+        cursor.execute("""
+            SELECT 
+                gm.id, gm.message, gm.created_at,
+                u.id AS user_id, u.fullname, u.username, u.avatar_url
+            FROM group_messages gm
+            JOIN users u ON gm.user_id = u.id
+            WHERE gm.group_id = %s AND gm.id > %s
+            ORDER BY gm.created_at ASC
+            LIMIT 100
+        """, (group_id, after))
+        
+        messages = cursor.fetchall()
+        for msg in messages:
+            if msg["created_at"]:
+                msg["created_at"] = msg["created_at"].strftime("%H:%M %d/%m")
+
+        return {"status": "success", "messages": messages}
+        
+    except mysql.connector.Error as e:
+        raise HTTPException(500, detail=f"Lỗi CSDL: {e}")
+    finally:
+        cursor.close()
+        conn.close()
+
+
+# 2. GỬI TIN NHẮN (POST)
+@itinerary_app.post("/itinerary/groups/{group_id}/messages")
+async def send_group_message(
+    group_id: int,
+    payload: SendMessagePayload,
+    user_id: int = Query(..., description="ID người gửi")
+):
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(400, detail="Tin nhắn không được để trống")
+    if len(message) > 500:
+        raise HTTPException(400, detail="Tin nhắn quá dài")
+
+    print(f"ItineraryService: User {user_id} gửi: {message} trong nhóm {group_id}")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor()
+    
+    try:
+        # Kiểm tra thành viên
+        cursor.execute("SELECT 1 FROM group_members WHERE group_id = %s AND user_id = %s", (group_id, user_id))
+        if not cursor.fetchone():
+            raise HTTPException(403, detail="Bạn không thuộc nhóm này.")
+
+        # Gửi tin nhắn
+        cursor.execute("""
+            INSERT INTO group_messages (group_id, user_id, message, created_at)
+            VALUES (%s, %s, %s, NOW())
+        """, (group_id, user_id, message))
+        conn.commit()
+        
+        return {"status": "success", "message": "Đã gửi!"}
+        
+    except mysql.connector.Error as e:
+        conn.rollback()
+        raise HTTPException(500, detail=f"Lỗi CSDL: {e}")
+    finally:
+        cursor.close()
+        conn.close()
