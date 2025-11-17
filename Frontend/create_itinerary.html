@@ -260,39 +260,35 @@
         <div class="modal-content" style="max-width: 500px;">
             <span class="close-btn" id="close-details-modal">&times;</span>
             <h3 id="modal-location-name">Tên địa điểm</h3>
-            <img id="modal-location-image" src="" alt="Hình ảnh địa điểm"
-                style="width: 100%; border-radius: 8px; margin-bottom: 10px; display: none;">
+            <img id="modal-location-image" src="" alt="Hình ảnh" style="width:100%; border-radius:8px; margin:10px 0; display:none;">
             <p id="modal-location-desc">Mô tả...</p>
         </div>
     </div>
-    </div> <div id="edit-item-modal" class="modal">
+
+    <!-- Modal sửa địa điểm – QUAN TRỌNG: thêm onsubmit="return false;" -->
+    <div id="edit-item-modal" class="modal">
         <div class="modal-content" style="max-width: 500px;">
             <span class="close-btn" id="close-edit-modal">&times;</span>
-            <h3>Cập nhật Chi tiết Địa điểm</h3>
-            <p id="edit-item-msg"></p>
+            <h3>Cập nhật chi tiết địa điểm</h3>
+            <p id="edit-item-msg" style="margin:10px 0;"></p>
 
-            <form id="edit-item-form">
+            <form id="edit-item-form" onsubmit="return false;">
                 <input type="hidden" id="edit-item-index">
 
                 <div class="form-group">
                     <label for="edit-cost">Chi phí dự kiến (VNĐ)</label>
-                    <input type="number" id="edit-cost" class="form-control" value="0">
+                    <input type="number" id="edit-cost" value="0" step="5000" required>
                 </div>
                 <div class="form-group">
-                    <label for="edit-duration">Thời gian tham quan (Giờ)</label>
-                    <input type="number" id="edit-duration" class="form-control" value="1" step="0.5">
+                    <label for="edit-duration">Thời gian tham quan (giờ)</label>
+                    <input type="number" id="edit-duration" value="1" step="0.5" min="0.5" required>
                 </div>
                 
-                <button type="submit" class="cta-button" id="save-edit-item-btn">Lưu thay đổi</button>
+                <button type="submit" class="cta-button">Lưu thay đổi</button>
             </form>
         </div>
     </div>
-    
-    <script src="create_itinerary.js"></script>
-</body>
-</html>
 
     <script src="create_itinerary.js"></script>
 </body>
-
 </html>
