@@ -25,10 +25,10 @@ CREATE TABLE locations (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     description TEXT,
+    image_url VARCHAR(512) NULL,
     latitude DECIMAL(10, 8) NOT NULL,
     longitude DECIMAL(11, 8) NOT NULL,
     google_place_id VARCHAR(255) UNIQUE,
-
     estimated_cost DECIMAL(12, 2) DEFAULT 0,
     estimated_duration_hours DECIMAL(4, 2) DEFAULT 1,
     category ENUM('food', 'sightseeing', 'hotel', 'other') DEFAULT 'other',
@@ -64,7 +64,8 @@ CREATE TABLE itinerary_locations (
     itinerary_id INT NOT NULL,
     location_id INT NOT NULL,
     order_index INT NOT NULL,
-
+    custom_cost DECIMAL(12, 2) NULL,
+    custom_duration_hours DECIMAL(4, 2) NULL;
     FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE,
     FOREIGN KEY (location_id) REFERENCES locations(id),
     UNIQUE(itinerary_id, location_id)

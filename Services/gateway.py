@@ -227,30 +227,49 @@ def bff_get_public_itineraries(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-@gateway.post("/bff/find-location")
-def bff_find_location(
+# --- (MỚI) API 4.A: TÌM TRONG CSDL ---
+@gateway.post("/bff/find-location-db")
+def bff_find_location_db(
     query: str = Form(...),
-    # (MỚI) Thêm các bộ lọc để nhận từ Frontend
+    # Giữ lại các tham số tùy chọn
     category: Optional[str] = Form(None),
     max_cost: Optional[float] = Form(None),
     max_duration: Optional[float] = Form(None),
     current_user: dict = Depends(get_current_user)
 ):
+    print(f"Gateway: User '{current_user['username']}' đang tìm CSDL: {query}")
     
-    # (SỬA) Gói tất cả dữ liệu vào payload để chuyển tiếp
+    # Gói payload để gửi đi
     payload = { 
         "query": query,
         "category": category,
         "max_cost": max_cost,
         "max_duration": max_duration
     }
-    
     # Lọc ra những giá trị None để không gửi chúng đi
     payload = {k: v for k, v in payload.items() if v is not None}
 
     try:
-        # (SỬA) Gửi 'data' thay vì 'payload' (vì đây là Form)
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location", data=payload)
+        # (SỬA) Gửi đến endpoint CSDL mới
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location-db", data=payload)
+        
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# --- (MỚI) API 4.B: TÌM BẰNG API BÊN NGOÀI (VÀ LƯU) ---
+@gateway.post("/bff/find-location-api")
+def bff_find_location_api(
+    query: str = Form(...),
+    current_user: dict = Depends(get_current_user)
+):
+    print(f"Gateway: User '{current_user['username']}' đang tìm API (Map4D): {query}")
+    payload = {"query": query}
+    try:
+        # (SỬA) Gửi đến endpoint API mới
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location-api", data=payload)
         
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))

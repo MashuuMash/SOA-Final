@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
     <script src="https://api.map4d.vn/sdk/map/js?version=3.0&key=a3f28e37be60c896be742406dd02ec56&callback=initMap"
-    async defer></script>
+        async defer></script>
 
     <style>
         .creator-container {
@@ -137,6 +137,37 @@
             margin-bottom: 20px;
             background-color: #eee;
         }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 30px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 500px; /* Bạn có thể chỉnh lại max-width */
+            border-radius: 8px;
+            position: relative; /* Thêm cái này để nút close hoạt động */
+        }
+        .close-btn {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close-btn:hover {
+            color: #000;
+        }
     </style>
 </head>
 
@@ -180,7 +211,10 @@
                 <label for="itinerary-description">Mô tả</label>
                 <textarea id="itinerary-description" placeholder="Mô tả ngắn về chuyến đi của bạn..."></textarea>
             </div>
-
+            <h4>Timeline Lộ trình:</h4>
+            <div id="timeline-locations">
+                <p class="placeholder" id="itinerary-timeline">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>
+            </div>
             <div class="form-group-checkbox">
                 <input type="checkbox" id="itinerary-public" name="is_public">
                 <label for="itinerary-public">Đăng công khai (Cho phép người khác xem)</label>
@@ -199,43 +233,66 @@
             <div id="map"></div>
 
             <div class="form-group" style="position: relative;">
-                <label for="location-search-input">Tìm và thêm địa điểm</label>
-                <input type="text" id="location-search-input" placeholder="Gõ tên địa điểm (ví dụ: Dinh Độc Lập)">
+                <label for="search-query-input">Tìm và thêm địa điểm</label>
+
+                <form id="search-db-form" style="display: flex; gap: 10px;">
+                    <input type="text" id="search-query-input" placeholder="Gõ tên (ví dụ: Dinh Độc Lập)"
+                        style="flex: 1;">
+                    <button type="submit" class="cta-button" style="padding: 10px 15px;">
+                        <i class="fas fa-search"></i> Tìm
+                    </button>
+                </form>
 
                 <div id="search-results"></div>
-            </div>
-            <div id="search-results">
-                <p class="placeholder">Kết quả tìm kiếm sẽ hiện ở đây...</p>
+
+                <a href="#" id="deep-search-link"
+                    style="display: none; margin-top: 8px; font-style: italic; color: #007bff; text-decoration: underline;">
+                    Không thấy? Bấm vào đây để tìm kiếm sâu (từ Map4D)
+                </a>
             </div>
 
             <hr>
 
-            <h4>Timeline Lộ trình:</h4>
-            <div id="timeline-locations">
-                <p class="placeholder">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>
-            </div>
         </div>
 
     </div>
-    <div id="report-modal" class="modal">
+    <div id="details-modal" class="modal">
         <div class="modal-content" style="max-width: 500px;">
-            <span class="close-btn" id="close-report-modal">&times;</span>
-            <h3>Báo cáo địa điểm (UC11)</h3>
-            <p>Bạn đang báo cáo địa điểm: <strong id="report-location-name"></strong></p>
-            <form id="report-form">
+            <span class="close-btn" id="close-details-modal">&times;</span>
+            <h3 id="modal-location-name">Tên địa điểm</h3>
+            <img id="modal-location-image" src="" alt="Hình ảnh địa điểm"
+                style="width: 100%; border-radius: 8px; margin-bottom: 10px; display: none;">
+            <p id="modal-location-desc">Mô tả...</p>
+        </div>
+    </div>
+    </div> <div id="edit-item-modal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <span class="close-btn" id="close-edit-modal">&times;</span>
+            <h3>Cập nhật Chi tiết Địa điểm</h3>
+            <p id="edit-item-msg"></p>
+
+            <form id="edit-item-form">
+                <input type="hidden" id="edit-item-index">
+
                 <div class="form-group">
-                    <label for="report-reason">Vui lòng nhập lý do:</label>
-                    <textarea id="report-reason" placeholder="Ví dụ: Địa điểm đã đóng cửa, sai thông tin, spam..."
-                        required style="width: 100%; min-height: 80px;"></textarea>
+                    <label for="edit-cost">Chi phí dự kiến (VNĐ)</label>
+                    <input type="number" id="edit-cost" class="form-control" value="0">
                 </div>
-                <input type="hidden" id="report-location-id">
-                <button type="submit" class="cta-button" id="submit-report-btn">Gửi báo cáo</button>
-                <p id="report-msg"></p>
+                <div class="form-group">
+                    <label for="edit-duration">Thời gian tham quan (Giờ)</label>
+                    <input type="number" id="edit-duration" class="form-control" value="1" step="0.5">
+                </div>
+                
+                <button type="submit" class="cta-button" id="save-edit-item-btn">Lưu thay đổi</button>
             </form>
         </div>
     </div>
+    
     <script src="create_itinerary.js"></script>
+</body>
+</html>
 
+    <script src="create_itinerary.js"></script>
 </body>
 
 </html>

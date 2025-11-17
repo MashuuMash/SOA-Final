@@ -298,16 +298,16 @@ def get_public_itineraries(query: Optional[str] = Form(None)):
         cursor.close()
         conn.close()
 
-# --- ENDPOINT 4: Find Location ---
-@itinerary_app.post("/itinerary/find-location")
-def find_location(
+# --- (MỚI) ENDPOINT 4.A: CHỈ TÌM TRONG CSDL ---
+@itinerary_app.post("/itinerary/find-location-db")
+def find_location_db(
     query: str = Form(...),
-    # (MỚI) Thêm các bộ lọc tùy chọn
+    # (Tùy chọn) Giữ lại các bộ lọc nếu bạn muốn dùng ở bước tìm CSDL
     category: Optional[str] = Form(None),
     max_cost: Optional[float] = Form(None),
     max_duration: Optional[float] = Form(None)
 ):
-    print(f"ItineraryService (8004): Nhận yêu cầu tìm địa điểm: query={query}, category={category}, cost={max_cost}")
+    print(f"ItineraryService (8004): Nhận yêu cầu tìm CSDL: query={query}")
     conn = get_db_connection()
     if conn is None:
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
@@ -315,7 +315,7 @@ def find_location(
     try:
         search_query = f"%{query}%"
         
-        # (SỬA) Xây dựng câu query và tham số một cách linh động
+        # Logic query CSDL (lấy từ hàm find_location cũ)
         query_db = """
             SELECT id, name, description, latitude, longitude, 
                    estimated_cost, estimated_duration_hours, category
@@ -328,50 +328,22 @@ def find_location(
         if category:
             query_db += " AND category = %s"
             params.append(category)
-        
         if max_cost is not None:
             query_db += " AND estimated_cost <= %s"
             params.append(max_cost)
-        
         if max_duration is not None:
             query_db += " AND estimated_duration_hours <= %s"
             params.append(max_duration)
         
-        query_db += " LIMIT 5" # Vẫn giữ giới hạn 5 kết quả
+        query_db += " LIMIT 5"
         
-        # (SỬA) Thực thi query với danh sách tham số
         cursor.execute(query_db, tuple(params))
         locations_from_db = cursor.fetchall()
         
-        if locations_from_db:
-            print("Cache Hit: Tìm thấy địa điểm trong CSDL.")
-            return JSONResponse(content=json.loads(json.dumps(locations_from_db, default=json_converter)))
-        print("Cache Miss: Không tìm thấy. Đang gọi Map Service (Port 8003)...")
-        try:
-            res = requests.post(f"{MAP_SERVICE_URL}/map/places-search", json={"query": query} ) 
-            if res.status_code != 200:
-                raise HTTPException(status_code=404, detail=f"Không tìm thấy địa điểm '{query}' từ Google.")
-            place_data = res.json() 
-            query_insert = """
-                INSERT INTO locations 
-                (name, description, latitude, longitude, google_place_id, 
-                 estimated_cost, estimated_duration_hours, category, status)
-                VALUES (%s, %s, %s, %s, %s, 0, 1, 'other', 'active')
-                ON DUPLICATE KEY UPDATE name=VALUES(name)
-            """ 
-            cursor.execute(query_insert, (
-                place_data['name'], place_data.get('formatted_address', 'Địa điểm từ Google Maps'),
-                place_data['location']['lat'], place_data['location']['lng'], place_data['place_id']
-            ))
-            conn.commit()
-            print(f"Cache Miss: Đã lưu/cập nhật địa điểm '{place_data['name']}' vào CSDL.")
-            cursor.execute(query_db, (f"%{place_data['name']}%",))
-            new_location = cursor.fetchall()
-            return JSONResponse(content=json.loads(json.dumps(new_location, default=json_converter)))
-        except requests.ConnectionError:
-            raise HTTPException(status_code=503, detail="Không thể kết nối đến Map Service (Port 8003).")
-        except HTTPException as e:
-            raise e 
+        # Chỉ trả về kết quả từ CSDL
+        print(f"Tìm thấy {len(locations_from_db)} kết quả từ CSDL.")
+        return JSONResponse(content=json.loads(json.dumps(locations_from_db, default=json_converter)))
+
     except mysql.connector.Error as err:
         print(f"Lỗi truy vấn: {err}")
         raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
@@ -379,6 +351,120 @@ def find_location(
         cursor.close()
         conn.close()
 
+# --- (SỬA LẠI) ENDPOINT 4.B: TÌM API (TỐI ƯU HÓA, TRÁNH GỌI TRÙNG) ---
+@itinerary_app.post("/itinerary/find-location-api")
+def find_location_api(query: str = Form(...)):
+    print(f"ItineraryService (8004): Nhận yêu cầu tìm API TỐI ƯU HÓA: query={query}")
+    conn = get_db_connection()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    
+    try:
+        # 1. Gọi Map Service (Port 8003) - Lấy 5 kết quả
+        print("Đang gọi Map Service (Port 8003) endpoint /map/places-search...")
+        res = requests.post(f"{MAP_SERVICE_URL}/map/places-search", json={"query": query} ) 
+        
+        if res.status_code != 200:
+            if res.status_code == 404: return JSONResponse(content=[]) 
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail", "Lỗi từ Map Service"))
+        
+        places_data = res.json() # Đây là 1 DANH SÁCH 5
+        if not places_data or len(places_data) == 0:
+            return JSONResponse(content=[])
+
+        print(f"Map Service trả về {len(places_data)} kết quả (tối đa 5).")
+
+        # (MỚI) 2. Tách place_id và kiểm tra CSDL (Cache check)
+        place_ids_from_api = []
+        # Tạo map để truy cập nhanh thông tin tóm tắt
+        place_summary_map = {} 
+        
+        for p in places_data:
+            # 'place_id' từ map_service.py
+            pid = p.get('place_id') or p['name'] # Dùng place_id, backup bằng name
+            place_ids_from_api.append(pid)
+            place_summary_map[pid] = p
+
+        cursor_check = conn.cursor(dictionary=True)
+        placeholders = ', '.join(['%s'] * len(place_ids_from_api))
+        query_check_db = f"SELECT * FROM locations WHERE google_place_id IN ({placeholders})"
+        
+        cursor_check.execute(query_check_db, tuple(place_ids_from_api))
+        locations_in_db = cursor_check.fetchall()
+        cursor_check.close()
+        
+        # Đây là list kết quả cuối cùng, bắt đầu bằng các địa điểm đã có
+        locations_to_return = list(locations_in_db) 
+        
+        # (MỚI) 3. Lọc ra các địa điểm CHƯA có trong CSDL
+        place_ids_in_db = {loc['google_place_id'] for loc in locations_in_db}
+        place_ids_to_fetch = [pid for pid in place_ids_from_api if pid not in place_ids_in_db]
+        
+        print(f"Đã tìm thấy {len(locations_in_db)} địa điểm trong CSDL (cache).")
+        print(f"Cần fetch {len(place_ids_to_fetch)} địa điểm mới từ Place Detail.")
+
+        # (MỚI) 4. Chỉ gọi API Detail và INSERT các địa điểm mới
+        if place_ids_to_fetch:
+            insert_data_list = []
+            query_insert = """
+                INSERT INTO locations 
+                (name, description, latitude, longitude, google_place_id, image_url,
+                 estimated_cost, estimated_duration_hours, category, status)
+                VALUES (%s, %s, %s, %s, %s, %s, 0, 1, 'other', 'active')
+            """ # Bỏ ON DUPLICATE KEY vì đã lọc
+            
+            for pid in place_ids_to_fetch:
+                place_summary = place_summary_map[pid] # Lấy thông tin tóm tắt
+                image_url = None
+                description = place_summary.get('formatted_address', 'Địa điểm từ Map4D')
+
+                try:
+                    # (SỬA) Gọi API Place Detail của map_service
+                    res_detail = requests.get(f"{MAP_SERVICE_URL}/map/place-detail/{pid}")
+                    if res_detail.status_code == 200:
+                        detail_data = res_detail.json()
+                        image_url = detail_data.get('image_url')
+                        if detail_data.get('description'):
+                            description = detail_data['description']
+                except Exception:
+                    pass # Bỏ qua nếu lỗi detail
+
+                insert_data_list.append((
+                    place_summary['name'], description,
+                    place_summary['location']['lat'], place_summary['location']['lng'],
+                    pid, image_url
+                ))
+
+            if insert_data_list:
+                cursor_insert = conn.cursor()
+                cursor_insert.executemany(query_insert, insert_data_list)
+                conn.commit()
+                cursor_insert.close()
+                
+                # (MỚI) 5. Lấy lại các địa điểm VỪA MỚI INSERT
+                cursor_select_new = conn.cursor(dictionary=True)
+                placeholders_new = ', '.join(['%s'] * len(place_ids_to_fetch))
+                query_select_new = f"SELECT * FROM locations WHERE google_place_id IN ({placeholders_new})"
+                cursor_select_new.execute(query_select_new, tuple(place_ids_to_fetch))
+                
+                newly_inserted_locations = cursor_select_new.fetchall()
+                locations_to_return.extend(newly_inserted_locations) # Thêm vào list trả về
+                cursor_select_new.close()
+
+        # 6. Trả về (đã bao gồm cả cache và mới)
+        print(f"Trả về tổng cộng {len(locations_to_return)} địa điểm.")
+        return JSONResponse(content=json.loads(json.dumps(locations_to_return, default=json_converter)))
+
+    except requests.ConnectionError as e:
+        raise HTTPException(status_code=503, detail=f"Lỗi kết nối Map Service: {e}")
+    except mysql.connector.Error as err:
+        conn.rollback()
+        print(f"Lỗi CSDL: {err}")
+        raise HTTPException(status_code=500, detail="Lỗi CSDL khi lưu địa điểm API.")
+    finally:
+        if conn and conn.is_connected():
+            conn.close()
+    
 # --- ENDPOINT 5: Get Itinerary Details ---
 @itinerary_app.get("/itinerary/details/{itinerary_id}", response_model=FullItineraryDetails)
 def get_itinerary_details(itinerary_id: int, user_id: int = Query(...)):

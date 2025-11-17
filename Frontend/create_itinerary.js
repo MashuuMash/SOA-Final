@@ -27,7 +27,7 @@ let timelineLocations = [];
 let searchResults = [];
 let map; // (SỬA) Biến bản đồ (giờ là của Map4D)
 let mapMarkers = [];
-let searchTimeout;
+
 
 // (MỚI) KHAI BÁO KEY CỦA BẠN TẠI ĐÂY
 // Lấy Access Key từ https://map4d.vn/
@@ -75,40 +75,47 @@ document.addEventListener("DOMContentLoaded", () => {
 
     setupAvatarDropdown(loggedInUser.role);
 
-    // (MỚI) Gọi initMap() thủ công
-    // vì chúng ta đã xóa 'callback' khỏi thẻ script
+    // (MỚI) Listener cho nút "Tìm" (Tìm trong CSDL)
+    document.getElementById("search-db-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const query = document.getElementById("search-query-input").value;
+        if (query.length < 2) return;
 
-    // 3. Gắn sự kiện cho các thành phần của trang
-    const searchInput = document.getElementById("location-search-input");
-    const saveButton = document.getElementById("save-itinerary-btn");
-    searchInput.addEventListener("input", () => {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(() => {
-            // (SỬA) Gọi trực tiếp autosuggest thay vì triggerSearch
-            handleAutoSuggest(searchInput.value);
-        }, 500);
+        // Hiển thị loading
+        document.getElementById("search-results").innerHTML = '<p class="placeholder">Đang tìm trong CSDL...</p>';
+        document.getElementById("deep-search-link").style.display = "none";
+
+        // Gọi API tìm CSDL
+        const results = await performSearch(query, "db");
+        renderSearchResults(results, "db"); // Hàm render mới
+
+        // Hiển thị link "tìm kiếm sâu"
+        document.getElementById("deep-search-link").style.display = "block";
     });
 
-    saveButton.addEventListener("click", handleSaveItinerary);
+    // (MỚI) Listener cho "Tìm kiếm sâu" (Tìm trên API)
+    document.getElementById("deep-search-link").addEventListener("click", async (e) => {
+        e.preventDefault();
+        const query = document.getElementById("search-query-input").value;
+        if (query.length < 2) return;
 
-    // (THÊM VÀO BÊN TRONG DOMContentLoaded)
+        // Hiển thị loading
+        document.getElementById("search-results").innerHTML = '<p class="placeholder">Đang tìm kiếm sâu (Map4D)...</p>';
+        document.getElementById("deep-search-link").style.display = "none";
 
-    // --- Logic cho Report Modal (UC11) ---
-    const reportModal = document.getElementById("report-modal");
-    const closeReportBtn = document.getElementById("close-report-modal");
-    const reportForm = document.getElementById("report-form");
-
-    closeReportBtn.onclick = () => { reportModal.style.display = "none"; }
-
-    // (Đóng modal khi nhấp ra ngoài)
-    window.addEventListener("click", (event) => {
-        if (event.target == reportModal) {
-            reportModal.style.display = "none";
-        }
+        // Gọi API tìm Map4D/Google
+        const results = await performSearch(query, "api");
+        renderSearchResults(results, "api");
     });
+
+
+    // (GIỮ NGUYÊN) Listener cho nút Save
+    document.getElementById("save-itinerary-btn").addEventListener("click", handleSaveItinerary);
+
 
     reportForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        // ... (Giữ nguyên logic submit của reportForm) ...
         const msgElement = document.getElementById("report-msg");
         const submitButton = document.getElementById("submit-report-btn");
 
@@ -160,7 +167,56 @@ document.addEventListener("DOMContentLoaded", () => {
             submitButton.disabled = false;
         }
     });
-    // --- Kết thúc logic Report Modal ---
+
+    // --- (MỚI) Logic cho Details Modal (UC4) ---
+    const detailsModal = document.getElementById("details-modal");
+    document.getElementById("close-details-modal").onclick = () => {
+        detailsModal.style.display = "none";
+    }
+    window.addEventListener("click", (event) => {
+        if (event.target == detailsModal) {
+            detailsModal.style.display = "none";
+        }
+    });
+
+    // === (MỚI) LOGIC CHO EDIT ITEM MODAL (Yêu cầu 5) ===
+    const editItemModal = document.getElementById("edit-item-modal");
+    const editItemForm = document.getElementById("edit-item-form");
+
+    // 1. Logic nút Close (X)
+    document.getElementById("close-edit-modal").onclick = () => {
+        editItemModal.style.display = "none";
+    }
+    
+    // 2. Logic đóng khi bấm ra ngoài
+    window.addEventListener("click", (event) => {
+        if (event.target == editItemModal) {
+            editItemModal.style.display = "none";
+        }
+    });
+
+    // 3. Logic LƯU THAY ĐỔI
+    editItemForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        
+        // Lấy index của item đang sửa
+        const index = parseInt(document.getElementById("edit-item-index").value);
+        
+        // Lấy giá trị mới
+        const newCost = parseFloat(document.getElementById("edit-cost").value);
+        const newDuration = parseFloat(document.getElementById("edit-duration").value);
+
+        // Cập nhật mảng toàn cục
+        timelineLocations[index].custom_cost = newCost;
+        timelineLocations[index].custom_duration_hours = newDuration;
+
+        // Vẽ lại timeline
+        renderTimeline();
+
+        // Ẩn modal
+        editItemModal.style.display = "none";
+    });
+
 });
 
 // === (SỬA) CÁC HÀM NAV (Giữ nguyên) ===
@@ -210,122 +266,117 @@ function setupAvatarDropdown(role) {
         window.location.href = "login.html";
     });
 }
-// === KẾT THÚC HÀM NAV ===
-// (MỚI) Hàm 1: Gọi API AutoSuggest
-async function handleAutoSuggest(query) {
+// === (MỚI) CÁC HÀM TÌM KIẾM MỚI ===
+
+// (MỚI) Hàm gọi API search
+async function performSearch(query, source) {
     const resultsContainer = document.getElementById("search-results");
+
     const formData = new FormData();
     formData.append("query", query);
 
+    // (Tùy chọn) Lấy các giá trị lọc nếu bạn muốn
+    // formData.append("category", document.getElementById("filter-category").value);
+
+    // Chọn endpoint dựa trên 'source'
+    const url = (source === "db")
+        ? "http://127.0.0.1:8000/bff/find-location-db"
+        : "http://127.0.0.1:8000/bff/find-location-api"; // (Yêu cầu 3)
+
     try {
-        const res = await fetch("http://127.0.0.1:8000/bff/autosuggest", {
+        const res = await fetch(url, {
             method: "POST",
             headers: { 'Authorization': `Bearer ${token}` },
             body: formData
         });
 
         if (res.ok) {
-            const suggestions = await res.json();
-            console.log("API Response:", suggestions); // Debug
-            
-            // API trả về trực tiếp mảng, không có wrapper 'result'
-            renderSuggestions(suggestions);
+            return await res.json();
         } else {
-            resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Lỗi khi tải gợi ý.</div>';
-            resultsContainer.style.display = "block";
+            // Nếu lỗi
+            const err = await res.json();
+            resultsContainer.innerHTML = `<p class="placeholder" style="color: red;">Lỗi: ${err.detail || 'Không rõ'}</p>`;
+            return [];
         }
-    } catch (error) {
-        console.error("Lỗi autosuggest:", error);
-        resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Lỗi kết nối.</div>';
-        resultsContainer.style.display = "block";
+
+    } catch (e) {
+        console.error("Lỗi search:", e);
+        resultsContainer.innerHTML = `<p class="placeholder" style="color: red;">Lỗi kết nối server.</p>`;
+        return [];
     }
 }
 
-function renderSuggestions(suggestions) {
-    const resultsContainer = document.getElementById("search-results");
-
-    console.log("Rendering suggestions:", suggestions); // Debug
-
-    // Kiểm tra trực tiếp mảng suggestions
-    if (!suggestions || !Array.isArray(suggestions) || suggestions.length === 0) {
-        resultsContainer.innerHTML = '<div class="suggestion-item" style="color: #888;">Không tìm thấy gợi ý.</div>';
-        resultsContainer.style.display = "block";
+// (MỚI) Hàm render kết quả tìm kiếm
+function renderSearchResults(locations, source) {
+    const container = document.getElementById("search-results");
+    if (!locations || locations.length === 0) {
+        const msg = (source === "db")
+            ? "Không tìm thấy kết quả nào trong CSDL."
+            : "Không tìm thấy kết quả nào từ Map4D.";
+        container.innerHTML = `<p class="placeholder">${msg}</p>`;
         return;
     }
 
-    resultsContainer.innerHTML = ""; // Xóa gợi ý cũ
-    
-    suggestions.forEach(sug => {
-        const item = document.createElement("div");
-        item.className = "suggestion-item";
-        
-        // Tạo HTML structure cho mỗi suggestion
+    container.innerHTML = "";
+    locations.forEach(loc => {
+        const item = document.createElement('div');
+        item.className = 'location-item';
+        item.dataset.locationId = loc.id; // Lưu ID vào data-set để click modal
+        item.style.cursor = 'pointer';
+
         item.innerHTML = `
-            <div style="font-weight: bold; margin-bottom: 2px;">${escapeHtml(sug.name)}</div>
-            <div style="color: #666; font-size: 0.9em; margin-bottom: 2px;">
-                ${sug.types && sug.types.length > 0 ? formatTypes(sug.types) : 'Không có loại'}
+            <div style="flex: 1;">
+                <p class="location-name">${loc.name}</p>
+                <p class="location-category">(${formatCategory(loc.category)}) ${(loc.description || '').substring(0, 50)}...</p>
             </div>
-            <div style="color: #888; font-size: 0.85em;">${escapeHtml(sug.address || 'Không có địa chỉ')}</div>
+            <button class="add-btn" data-location-id="${loc.id}" style="padding: 5px 10px; font-size: 0.9rem;">Thêm</button>
         `;
-
-        // Gắn sự kiện click
-        item.onclick = () => {
-            handleSuggestionClick(sug);
-        };
-        
-        resultsContainer.appendChild(item);
+        container.appendChild(item);
     });
-    resultsContainer.style.display = "block"; // Hiển thị dropdown
+
+    // Gắn sự kiện cho các nút "Thêm"
+    container.querySelectorAll('.add-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation(); // Ngăn modal (Yêu cầu 4) kích hoạt
+            const locId = parseInt(e.currentTarget.dataset.locationId);
+            // Lấy data từ mảng `locations` đã fetch
+            const locToAdd = locations.find(l => l.id === locId);
+
+            // Kiểm tra trùng lặp trong timeline
+            if (timelineLocations.find(l => l.id === locToAdd.id)) {
+                alert("Địa điểm này đã có trong lộ trình!");
+            } else {
+                addLocationToTimeline(locToAdd); // Hàm này đã có sẵn
+            }
+        });
+    });
+
+    // Gắn sự kiện cho modal (Yêu cầu 4)
+    container.querySelectorAll('.location-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            const locId = parseInt(e.currentTarget.dataset.locationId);
+            const locData = locations.find(l => l.id === locId);
+            openDetailsModal(locData);
+        });
+    });
 }
 
-// Helper function để format types cho đẹp hơn
-function formatTypes(types) {
-    if (!types || !Array.isArray(types)) return '';
-    
-    return types.map(type => {
-        // Chuyển đổi từ admin_level_3 thành tên dễ đọc
-        switch(type) {
-            case 'admin_level_3':
-                return 'Quận/Huyện';
-            case 'admin_level_4':
-                return 'Phường/Xã';
-            default:
-                return type;
-        }
-    }).join(', ');
-}
+// (MỚI) Hàm mở modal (cho Yêu cầu 4)
+function openDetailsModal(location) {
+    const detailsModal = document.getElementById("details-modal");
+    document.getElementById("modal-location-name").textContent = location.name;
+    document.getElementById("modal-location-desc").textContent = location.description || "Không có mô tả chi tiết.";
 
-// Helper function để tránh XSS
-function escapeHtml(unsafe) {
-    if (unsafe === null || unsafe === undefined) return '';
-    return unsafe
-        .toString()
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-}
-
-function handleSuggestionClick(suggestion) {
-    console.log("Selected suggestion:", suggestion);
-    
-    // Điền vào ô tìm kiếm
-    const searchInput = document.getElementById("search-input");
-    searchInput.value = suggestion.name;
-    
-    // Ẩn dropdown
-    const resultsContainer = document.getElementById("search-results");
-    resultsContainer.style.display = "none";
-    
-    // Có thể thêm xử lý khác như hiển thị trên bản đồ
-    // suggestion.location.lat, suggestion.location.lng
-    if (suggestion.location) {
-        console.log(`Vị trí: ${suggestion.location.lat}, ${suggestion.location.lng}`);
-        // Thêm code để di chuyển bản đồ đến vị trí này nếu cần
+    const imgEl = document.getElementById("modal-location-image");
+    if (location.image_url) { // (Sẽ dùng trong tương lai nếu bạn thêm cột image_url)
+        imgEl.src = location.image_url;
+        imgEl.style.display = "block";
+    } else {
+        imgEl.style.display = "none";
     }
-}
 
+    detailsModal.style.display = "block";
+}
 // (MỚI) Hàm 3: Xử lý khi người dùng nhấp vào một gợi ý
 async function handleSuggestionClick(selectedText) {
     const searchInput = document.getElementById("location-search-input");
@@ -407,54 +458,67 @@ async function updateMapMarkers(locations, fitBounds = false) {
 
 // (Giữ nguyên) Các hàm logic của trang (Timeline, Save)
 function addLocationToTimeline(location) {
-    if (timelineLocations.find(loc => loc.id === location.id)) {
-        alert("Địa điểm này đã có trong lộ trình!");
-        return;
-    }
+    location.custom_cost = location.estimated_cost;
+    location.custom_duration_hours = location.estimated_duration_hours;
 
     timelineLocations.push(location);
     renderTimeline();
 }
 
-// (THAY THẾ) hàm renderTimeline
+// Tệp: create_itinerary.js
+
 function renderTimeline() {
     const timelineContainer = document.getElementById("timeline-locations");
+
     if (timelineLocations.length === 0) {
-        timelineContainer.innerHTML = '<p class="placeholder">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>';
+        timelineContainer.innerHTML = '<p class="placeholder" id="itinerary-timeline">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>'; //
     } else {
         timelineContainer.innerHTML = "";
         timelineLocations.forEach((loc, index) => {
-            container.innerHTML += `
-                <div class="location-item">
-                    <div>
+
+            // (GIỮ NGUYÊN) Luôn dùng giá trị custom
+            const cost = loc.custom_cost;
+            const duration = loc.custom_duration_hours;
+
+            const itemHtml = `
+                <div class="location-item" data-location-id="${loc.id}">
+                    
+                    <i class="fas fa-times-circle" 
+                       data-id="${loc.id}" 
+                       class="remove-btn"
+                       style="cursor:pointer; color:#dc3545; margin-right: 15px; font-size: 1.1rem;"
+                       title="Xóa"></i>
+                    
+                    <div style="flex: 1;">
                         <p class="location-name">(${index + 1}) ${loc.name}</p>
-                        <p class="location-category">${formatCurrency(loc.estimated_cost)} - ${loc.estimated_duration_hours} giờ</p>
+                        <p class="location-category">${formatCurrency(cost)} - ${duration} giờ</p>
                     </div>
                     
-                    <div class="action-btn-group">
-                        <button class="report-btn" data-id="${loc.id}" title="Báo cáo">
-                            <i class="fas fa-flag"></i>
-                        </button>
-                        <button class="remove-btn" data-id="${loc.id}">Xóa</button>
-                    </div>
+                    <div class="action-btn-group" style="margin-left: auto; display: flex; gap: 5px;">
+                        <button class="cta-button edit-btn" data-index="${index}" style="background-color: #6c757d; padding: 5px 10px; font-size: 0.9rem;">Sửa</button>
+                        
+                        </div>
                 </div>
             `;
+            timelineContainer.innerHTML += itemHtml;
         });
     }
 
-    // (SỬA) Gắn sự kiện cho cả 2 nút
-    timelineContainer.querySelectorAll(".remove-btn").forEach(btn => {
+    // (GIỮ NGUYÊN) Gắn sự kiện cho nút "Xóa" (X)
+    timelineContainer.querySelectorAll(".fa-times-circle").forEach(btn => {
         btn.addEventListener("click", (e) => {
-            const locationId = parseInt(e.currentTarget.dataset.id); // Dùng currentTarget
+            e.stopPropagation();
+            const locationId = parseInt(e.currentTarget.dataset.id);
             removeLocationFromTimeline(locationId);
         });
     });
 
-    // (MỚI) Gắn sự kiện cho nút báo cáo trong timeline
-    timelineContainer.querySelectorAll(".report-btn").forEach(btn => {
+    // (GIỮ NGUYÊN) Gắn sự kiện cho nút "Sửa"
+    timelineContainer.querySelectorAll(".edit-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
-            const locationId = parseInt(e.currentTarget.dataset.id);
-            handleReportLocation(locationId); // Gọi hàm modal
+            e.stopPropagation();
+            const index = parseInt(e.currentTarget.dataset.index);
+            openEditItemModal(index);
         });
     });
 
@@ -489,7 +553,10 @@ async function handleSaveItinerary() {
         is_public: isPublic,
         locations: timelineLocations.map((loc, index) => ({
             location_id: loc.id,
-            order_index: index
+            order_index: index,
+            // (MỚI) Gửi đi dữ liệu custom
+            custom_cost: loc.custom_cost,
+            custom_duration_hours: loc.custom_duration_hours
         }))
     };
 
@@ -525,24 +592,21 @@ async function handleSaveItinerary() {
     }
 }
 
-// (THAY THẾ) Hàm handleReportLocation cũ
-// (THAY THẾ) hàm handleReportLocation
-function handleReportLocation(locationId) {
-    const modal = document.getElementById("report-modal");
+// (MỚI) Hàm này MỞ modal và điền dữ liệu cũ vào
+function openEditItemModal(index) {
+    const loc = timelineLocations[index];
+    if (!loc) return;
 
-    // (SỬA) Chỉ tìm trong timelineLocations
-    const location = timelineLocations.find(loc => loc.id === locationId);
+    // Điền dữ liệu hiện tại của item vào form
+    document.getElementById("edit-cost").value = loc.custom_cost;
+    document.getElementById("edit-duration").value = loc.custom_duration_hours;
 
-    if (!location) {
-        alert("Lỗi: Không tìm thấy thông tin địa điểm.");
-        return;
-    }
+    // Lưu lại index để biết đang sửa item nào
+    document.getElementById("edit-item-index").value = index;
 
-    // Điền thông tin vào modal
-    document.getElementById("report-location-name").textContent = location.name;
-    document.getElementById("report-location-id").value = location.id;
-    document.getElementById("report-reason").value = "";
-    document.getElementById("report-msg").textContent = "";
+    // Xóa thông báo lỗi cũ (nếu có)
+    document.getElementById("edit-item-msg").textContent = "";
 
-    modal.style.display = "block";
+    // Hiển thị modal
+    document.getElementById("edit-item-modal").style.display = "block";
 }
