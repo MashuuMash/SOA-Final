@@ -112,109 +112,61 @@ document.addEventListener("DOMContentLoaded", () => {
     // (GIỮ NGUYÊN) Listener cho nút Save
     document.getElementById("save-itinerary-btn").addEventListener("click", handleSaveItinerary);
 
+    // === FIXED MODAL EVENT LISTENERS ===
+    const editItemModal = document.getElementById("edit-item-modal");
+    const detailsModal = document.getElementById("details-modal");
+    const editItemForm = document.getElementById("edit-item-form");
 
-    reportForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        // ... (Giữ nguyên logic submit của reportForm) ...
-        const msgElement = document.getElementById("report-msg");
-        const submitButton = document.getElementById("submit-report-btn");
-
-        const locationId = document.getElementById("report-location-id").value;
-        const reason = document.getElementById("report-reason").value;
-
-        if (reason.length < 5) {
-            msgElement.style.color = "red";
-            msgElement.textContent = "Lý do báo cáo phải có ít nhất 5 ký tự.";
-            return;
-        }
-
-        submitButton.disabled = true;
-        msgElement.textContent = "Đang gửi...";
-
-        try {
-            const payload = {
-                report_type: 'location',
-                location_id: parseInt(locationId),
-                reason: reason,
-                group_id: null,
-                reported_user_id: null
-            };
-
-            const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
-                method: "POST",
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-                msgElement.style.color = "green";
-                msgElement.textContent = "Báo cáo đã được gửi. Cảm ơn bạn!";
-                setTimeout(() => {
-                    reportModal.style.display = "none";
-                }, 2000);
-            } else if (res.status === 401) {
-                handleAutoLogout();
-            } else {
-                throw new Error((await res.json()).detail);
-            }
-        } catch (error) {
-            msgElement.style.color = "red";
-            msgElement.textContent = `Lỗi: ${error.message}`;
-        } finally {
-            submitButton.disabled = false;
-        }
+    // Close buttons
+    document.getElementById("close-edit-modal").addEventListener("click", () => {
+        editItemModal.style.display = "none";
     });
 
-    // --- (MỚI) Logic cho Details Modal (UC4) ---
-    const detailsModal = document.getElementById("details-modal");
-    document.getElementById("close-details-modal").onclick = () => {
+    document.getElementById("close-details-modal").addEventListener("click", () => {
         detailsModal.style.display = "none";
-    }
+    });
+
+    // Close modals when clicking outside
     window.addEventListener("click", (event) => {
-        if (event.target == detailsModal) {
+        if (event.target === editItemModal) {
+            editItemModal.style.display = "none";
+        }
+        if (event.target === detailsModal) {
             detailsModal.style.display = "none";
         }
     });
 
-    // === (MỚI) LOGIC CHO EDIT ITEM MODAL (Yêu cầu 5) ===
-    const editItemModal = document.getElementById("edit-item-modal");
-    const editItemForm = document.getElementById("edit-item-form");
-
-    // 1. Logic nút Close (X)
-    document.getElementById("close-edit-modal").onclick = () => {
-        editItemModal.style.display = "none";
-    }
-    
-    // 2. Logic đóng khi bấm ra ngoài
-    window.addEventListener("click", (event) => {
-        if (event.target == editItemModal) {
-            editItemModal.style.display = "none";
-        }
-    });
-
-    // 3. Logic LƯU THAY ĐỔI
+    // Edit form submission
     editItemForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        
-        // Lấy index của item đang sửa
+
         const index = parseInt(document.getElementById("edit-item-index").value);
-        
-        // Lấy giá trị mới
-        const newCost = parseFloat(document.getElementById("edit-cost").value);
-        const newDuration = parseFloat(document.getElementById("edit-duration").value);
+        if (isNaN(index) || index < 0 || index >= timelineLocations.length) {
+            document.getElementById("edit-item-msg").textContent = "Lỗi dữ liệu!";
+            return;
+        }
 
-        // Cập nhật mảng toàn cục
-        timelineLocations[index].custom_cost = newCost;
-        timelineLocations[index].custom_duration_hours = newDuration;
+        const cost = parseFloat(document.getElementById("edit-cost").value) || 0;
+        const duration = parseFloat(document.getElementById("edit-duration").value) || 1;
 
-        // Vẽ lại timeline
+        if (cost < 0 || duration <= 0) {
+            document.getElementById("edit-item-msg").textContent = "Vui lòng nhập số hợp lệ!";
+            return;
+        }
+
+        // CẬP NHẬT DỮ LIỆU
+        timelineLocations[index].custom_cost = cost;
+        timelineLocations[index].custom_duration_hours = duration;
+
+        // VẼ LẠI + THÔNG BÁO
         renderTimeline();
+        document.getElementById("edit-item-msg").innerHTML = "<span style='color:green'>Đã lưu thành công!</span>";
 
-        // Ẩn modal
-        editItemModal.style.display = "none";
+        // TỰ ĐỘNG ĐÓNG SAU 800ms
+        setTimeout(() => {
+            editItemModal.style.display = "none";
+            document.getElementById("edit-item-msg").textContent = "";
+        }, 800);
     });
 
 });
@@ -377,43 +329,6 @@ function openDetailsModal(location) {
 
     detailsModal.style.display = "block";
 }
-// (MỚI) Hàm 3: Xử lý khi người dùng nhấp vào một gợi ý
-async function handleSuggestionClick(selectedText) {
-    const searchInput = document.getElementById("location-search-input");
-    const resultsContainer = document.getElementById("search-results");
-
-    // 1. Cập nhật UI
-    searchInput.value = ""; // Xóa ô tìm kiếm
-    resultsContainer.innerHTML = "";
-    resultsContainer.style.display = "none";
-
-    // 2. (QUAN TRỌNG) Gọi API "Tìm kiếm đầy đủ" (find-location)
-    // Đây chính là bước kích hoạt logic "Cache-Miss" và "Lưu vào CSDL" của bạn
-    const formData = new FormData();
-    formData.append("query", selectedText);
-
-    try {
-        const res = await fetch("http://127.0.0.1:8000/bff/find-location", {
-            method: "POST",
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: formData
-        });
-
-        if (res.ok) {
-            const locations = await res.json();
-            if (locations.length > 0) {
-                // (MỚI) Tự động thêm địa điểm đầu tiên vào timeline
-                addLocationToTimeline(locations[0]);
-            } else {
-                alert("Không tìm thấy chi tiết cho địa điểm này.");
-            }
-        } else {
-            alert("Lỗi khi lấy chi tiết địa điểm.");
-        }
-    } catch (error) {
-        alert("Lỗi kết nối: " + error.message);
-    }
-}
 
 // === (SỬA) HÀM UPDATE BẢN ĐỒ VỚI MARKER CỦA MAP4D ===
 async function updateMapMarkers(locations, fitBounds = false) {
@@ -465,13 +380,11 @@ function addLocationToTimeline(location) {
     renderTimeline();
 }
 
-// Tệp: create_itinerary.js
-
 function renderTimeline() {
     const timelineContainer = document.getElementById("timeline-locations");
 
     if (timelineLocations.length === 0) {
-        timelineContainer.innerHTML = '<p class="placeholder" id="itinerary-timeline">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>'; //
+        timelineContainer.innerHTML = '<p class="placeholder" id="itinerary-timeline">Các địa điểm bạn thêm vào sẽ hiện ở đây...</p>';
     } else {
         timelineContainer.innerHTML = "";
         timelineLocations.forEach((loc, index) => {
@@ -496,8 +409,7 @@ function renderTimeline() {
                     
                     <div class="action-btn-group" style="margin-left: auto; display: flex; gap: 5px;">
                         <button class="cta-button edit-btn" data-index="${index}" style="background-color: #6c757d; padding: 5px 10px; font-size: 0.9rem;">Sửa</button>
-                        
-                        </div>
+                    </div>
                 </div>
             `;
             timelineContainer.innerHTML += itemHtml;
@@ -528,6 +440,25 @@ function renderTimeline() {
 function removeLocationFromTimeline(locationId) {
     timelineLocations = timelineLocations.filter(loc => loc.id !== locationId);
     renderTimeline();
+}
+
+// (MỚI) Hàm này MỞ modal và điền dữ liệu cũ vào
+function openEditItemModal(index) {
+    const loc = timelineLocations[index];
+    if (!loc) return;
+
+    // Điền dữ liệu hiện tại của item vào form
+    document.getElementById("edit-cost").value = loc.custom_cost;
+    document.getElementById("edit-duration").value = loc.custom_duration_hours;
+
+    // Lưu lại index để biết đang sửa item nào
+    document.getElementById("edit-item-index").value = index;
+
+    // Xóa thông báo lỗi cũ (nếu có)
+    document.getElementById("edit-item-msg").textContent = "";
+
+    // Hiển thị modal
+    document.getElementById("edit-item-modal").style.display = "block";
 }
 
 async function handleSaveItinerary() {
@@ -590,23 +521,4 @@ async function handleSaveItinerary() {
         msgElement.textContent = `Lỗi: ${error.message}`;
         document.getElementById("save-itinerary-btn").disabled = false;
     }
-}
-
-// (MỚI) Hàm này MỞ modal và điền dữ liệu cũ vào
-function openEditItemModal(index) {
-    const loc = timelineLocations[index];
-    if (!loc) return;
-
-    // Điền dữ liệu hiện tại của item vào form
-    document.getElementById("edit-cost").value = loc.custom_cost;
-    document.getElementById("edit-duration").value = loc.custom_duration_hours;
-
-    // Lưu lại index để biết đang sửa item nào
-    document.getElementById("edit-item-index").value = index;
-
-    // Xóa thông báo lỗi cũ (nếu có)
-    document.getElementById("edit-item-msg").textContent = "";
-
-    // Hiển thị modal
-    document.getElementById("edit-item-modal").style.display = "block";
 }
