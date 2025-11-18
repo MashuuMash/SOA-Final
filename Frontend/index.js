@@ -1,7 +1,7 @@
-// Tệp: SOA-Final/Frontend/main.js
-// (NỘI DUNG THAY THẾ HOÀN TOÀN)
+// Tệp: SOA-Final/Frontend/index.js
+// (PHIÊN BẢN MỚI: HIỂN THỊ RATING)
 
-// --- Helper functions (Hàm hỗ trợ) ---
+// --- Helper functions ---
 function formatCurrency(number) {
     if (typeof number !== 'number') number = 0;
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(number);
@@ -24,16 +24,15 @@ function handleAutoLogout() {
 // === BIẾN TOÀN CỤC ===
 let token = null;
 let loggedInUser = null; 
-// (MỚI) Biến lưu trạng thái tìm kiếm/lọc
 let currentPage = 1;
-let currentQuery = null; // (SỬA) Bắt đầu bằng null
+let currentQuery = null; 
 let currentDuration = null;
 let currentBudget = null;
 
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
     
-    // --- 1. Lấy thông tin đăng nhập ---
+    // 1. Lấy thông tin đăng nhập
     token = localStorage.getItem("access_token");
     const userInfoString = localStorage.getItem("user_info");
 
@@ -53,70 +52,53 @@ document.addEventListener("DOMContentLoaded", () => {
     
     setupAvatarDropdown(loggedInUser.role);
     
-    // (SỬA) Lấy form mới
-    const filterForm = document.getElementById("filter-form"); 
-
-    // --- 2. TẢI DỮ LIỆU BAN ĐẦU ---
-    loadPublicItineraries(); // Sẽ tải trang 1, không lọc
+    // 2. Tải dữ liệu ban đầu
+    loadPublicItineraries(); 
     loadSavedItinerariesWidget();
     loadCompanionWidget();
 
-    // --- 3. (SỬA) GẮN SỰ KIỆN CHO FORM DUY NHẤT ---
+    // 3. Gắn sự kiện lọc
+    const filterForm = document.getElementById("filter-form"); 
     filterForm.addEventListener("submit", (event) => {
         event.preventDefault(); 
         
-        // (SỬA) Đọc TẤT CẢ các trường
         const queryValue = document.getElementById("search-query-input").value;
         const durationValue = document.getElementById("duration").value;
         const budgetValue = document.getElementById("budget").value;
         
-        // Cập nhật biến toàn cục
         currentPage = 1; // Reset về trang 1
         
-        // (SỬA) Xử lý logic rỗng -> null
         currentQuery = (queryValue && queryValue.trim() !== "") ? queryValue.trim() : null;
         currentDuration = (durationValue && durationValue !== "") ? parseFloat(durationValue.replace('h', '')) : null;
         currentBudget = (budgetValue && budgetValue !== "") ? parseFloat(budgetValue) : null;
         
-        loadPublicItineraries(); // Gọi hàm load với TẤT CẢ bộ lọc
+        loadPublicItineraries(); 
     });
 });
 
-// === CHUẨN HÓA CÁC HÀM NAV (Giữ nguyên) ===
+// === CÁC HÀM NAV (Giữ nguyên) ===
 function updateNavAvatar(avatarUrl) {
     const avatarImg = document.getElementById("nav-avatar");
-    if (avatarImg) {
-        avatarImg.src = avatarUrl || "images/default-avatar.png";
-    }
+    if (avatarImg) avatarImg.src = avatarUrl || "images/default-avatar.png";
 }
 
 function setupAvatarDropdown(role) {
     const dropdownMenu = document.getElementById("nav-dropdown-menu");
     if (!dropdownMenu) return;
 
-    let menuHtml = `
-        <a href="profile.html" class="dropdown-item">
-            <i class="fas fa-user"></i> Trang cá nhân
-        </a>
-    `;
-
+    let menuHtml = `<a href="profile.html" class="dropdown-item"><i class="fas fa-user"></i> Trang cá nhân</a>`;
     if (role === 'Contributor' || role === 'Moderator') {
-        menuHtml += `
-            <a href="add_destination.html" class="dropdown-item">
-                <i class="fas fa-map-marker-alt"></i> Đóng góp Địa điểm
-            </a>
-        `;
+        menuHtml += `<a href="add_destination.html" class="dropdown-item"><i class="fas fa-map-marker-alt"></i> Đóng góp Địa điểm</a>`;
     }
-
-    menuHtml += `
-        <button id="logout-btn" class="dropdown-item">
-            <i class="fas fa-sign-out-alt"></i> Đăng xuất
-        </button>
-    `;
+    menuHtml += `<button id="logout-btn" class="dropdown-item"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>`;
     dropdownMenu.innerHTML = menuHtml;
     
     const avatar = document.getElementById("nav-avatar");
-    avatar.addEventListener("click", (e) => { e.stopPropagation(); dropdownMenu.classList.toggle("open"); });
+    // Clone để xóa listener cũ
+    const newAvatar = avatar.cloneNode(true);
+    avatar.parentNode.replaceChild(newAvatar, avatar);
+
+    newAvatar.addEventListener("click", (e) => { e.stopPropagation(); dropdownMenu.classList.toggle("open"); });
     window.addEventListener("click", () => { if (dropdownMenu.classList.contains("open")) dropdownMenu.classList.remove("open"); });
     document.getElementById("logout-btn").addEventListener("click", () => {
         localStorage.clear(); 
@@ -124,28 +106,17 @@ function setupAvatarDropdown(role) {
         window.location.href = "login.html";
     });
 }
-// === KẾT THÚC HÀM NAV ===
 
-
-// === HÀM LOGIC GỌI API (SỬA LẠI) ===
+// === LOGIC API ===
 
 async function loadPublicItineraries() {
     const container = document.querySelector(".main-content");
     container.innerHTML = '<h3><i class="fas fa-spinner fa-spin"></i> Đang tải lộ trình...</h3>';
     
     const formData = new FormData();
-    
-    // (SỬA) Kiểm tra 'is not null'
-    if (currentQuery) { 
-        formData.append("query", currentQuery);
-    }
-    if (currentDuration !== null) { 
-        formData.append("duration", currentDuration);
-    }
-    if (currentBudget !== null) { 
-        formData.append("budget", currentBudget);
-    }
-    
+    if (currentQuery) formData.append("query", currentQuery);
+    if (currentDuration !== null) formData.append("duration", currentDuration);
+    if (currentBudget !== null) formData.append("budget", currentBudget);
     formData.append("page", currentPage);
 
     try {
@@ -158,11 +129,8 @@ async function loadPublicItineraries() {
         if (res.ok) {
             const data = await res.json(); 
             let title = "Khám phá lộ trình từ cộng đồng";
-            if (currentQuery) {
-                title = `Kết quả tìm kiếm cho: "${currentQuery}"`;
-            } else if (currentBudget !== null || currentDuration !== null) { // (SỬA) Kiểm tra not null
-                title = "Kết quả lọc";
-            }
+            if (currentQuery) title = `Kết quả tìm kiếm cho: "${currentQuery}"`;
+            else if (currentBudget !== null || currentDuration !== null) title = "Kết quả lọc";
             
             renderItineraryList(data.itineraries, container, title); 
             renderPagination(data.total_pages, data.current_page, container); 
@@ -178,7 +146,7 @@ async function loadPublicItineraries() {
     }
 }
 
-// (SỬA LẠI) HÀM "Vẽ" DANH SÁCH LỘ TRÌNH
+// (QUAN TRỌNG) Hàm này đã thêm phần hiển thị RATING
 function renderItineraryList(itineraries, container, title) {
     let htmlContent = `<h3>${title}</h3>`;
 
@@ -190,6 +158,10 @@ function renderItineraryList(itineraries, container, title) {
    itineraries.forEach(itinerary => {
         const authorUsername = itinerary.author_username || ""; 
         
+        // (MỚI) Lấy thông tin rating
+        const avgRating = parseFloat(itinerary.avg_rating || 0).toFixed(1);
+        const reviewCount = itinerary.review_count || 0;
+
         htmlContent += `
             <article class="itinerary-card">
                 <h4>
@@ -208,6 +180,11 @@ function renderItineraryList(itineraries, container, title) {
                     </span>
                     <span><i class="fas fa-dollar-sign"></i> ${formatCurrency(itinerary.total_budget || 0)}</span>
                     <span><i class="fas fa-clock"></i> ${(itinerary.total_duration_hours || 0)} giờ</span>
+                    
+                    <span title="Đánh giá trung bình">
+                        <i class="fas fa-star" style="color: #ffc107;"></i> 
+                        <strong>${avgRating}</strong> (${reviewCount})
+                    </span>
                 </div>
             </article>
         `;
@@ -216,116 +193,63 @@ function renderItineraryList(itineraries, container, title) {
     container.innerHTML = htmlContent;
 }
 
-// (MỚI) HÀM VẼ PHÂN TRANG
 function renderPagination(totalPages, page, container) {
     if (totalPages <= 1) return; 
 
     let paginationHtml = '<div style="margin-top: 20px; text-align: center;">';
-    
-    paginationHtml += `
-        <button class="cta-button" 
-                onclick="changePage(${page - 1})" 
-                ${page <= 1 ? 'disabled' : ''}>
-            &laquo; Trước
-        </button>
-    `;
-    paginationHtml += `
-        <span style="margin: 0 15px;">
-            Trang <strong>${page}</strong> / <strong>${totalPages}</strong>
-        </span>
-    `;
-    paginationHtml += `
-        <button class="cta-button" 
-                onclick="changePage(${page + 1})" 
-                ${page >= totalPages ? 'disabled' : ''}>
-            Tiếp &raquo;
-        </button>
-    `;
-    
+    paginationHtml += `<button class="cta-button" onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>&laquo; Trước</button>`;
+    paginationHtml += `<span style="margin: 0 15px;">Trang <strong>${page}</strong> / <strong>${totalPages}</strong></span>`;
+    paginationHtml += `<button class="cta-button" onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>Tiếp &raquo;</button>`;
     paginationHtml += '</div>';
     container.innerHTML += paginationHtml; 
 }
 
-// (MỚI) Hàm đổi trang
 function changePage(page) {
     currentPage = page;
-    loadPublicItineraries(); // Tải lại dữ liệu với trang mới
+    loadPublicItineraries(); 
 }
 
-// --- CÁC HÀM WIDGET (Giữ nguyên, không thay đổi) ---
+// --- CÁC HÀM WIDGET ---
 async function loadSavedItinerariesWidget() {
     const container = document.getElementById("saved-itineraries-widget-list");
     if (!container) return; 
-
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/get-saved-itineraries", {
             method: "GET",
             headers: { 'Authorization': `Bearer ${token}` }
         });
-
         if (res.ok) {
             const itineraries = await res.json();
-            
             if (itineraries.length === 0) {
                 container.innerHTML = "<li>Bạn chưa lưu lộ trình nào.</li>";
                 return;
             }
-
             container.innerHTML = "";
             itineraries.slice(0, 5).forEach(itinerary => {
                 container.innerHTML += `<li><a href="itinerary_detail.html?id=${itinerary.id}">${itinerary.name}</a></li>`;
             });
-
-        } else if (res.status === 401) {
-            handleAutoLogout(); // (SỬA) Gọi logout nếu 401
-        } else {
-            throw new Error((await res.json()).detail);
-        }
-    } catch (error) {
-        container.innerHTML = `<li>Lỗi tải.</li>`;
-        console.error("Lỗi widget saved:", error.message);
-    }
+        } else if (res.status === 401) handleAutoLogout(); 
+    } catch (error) { container.innerHTML = `<li>Lỗi tải.</li>`; }
 }
 
 async function loadCompanionWidget() {
     const container = document.getElementById("companion-widget-list");
     if (!container) return; 
-
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/groups", {
             method: "GET",
             headers: { 'Authorization': `Bearer ${token}` }
         });
-
         if (res.ok) {
             const groups = await res.json();
-            
             if (groups.length === 0) {
                 container.innerHTML = "<li>Chưa có nhóm nào đang mở.</li>";
                 return;
             }
-
             container.innerHTML = "";
             groups.slice(0, 5).forEach(group => {
-                const itineraryIcon = group.itinerary_id ? '<i class="fas fa-map-marked-alt" title="Có lộ trình"></i> ' : '';
-                container.innerHTML += `
-                    <li>
-                        <a href="groups.html">${itineraryIcon}${group.group_name}</a>
-                        <span class="group-meta">Chủ nhóm: ${group.owner_name}</span>
-                        <span class="group-meta" style="font-size: 0.8rem; color: #28a745;">
-                            ${group.status === 'waiting' ? 'Đang chờ' : 'Đã bắt đầu'}
-                        </span>
-                    </li>
-                `;
+                container.innerHTML += `<li><a href="groups.html">${group.group_name}</a> <span class="group-meta">Chủ: ${group.owner_name}</span></li>`;
             });
-
-        } else if (res.status === 401) {
-            handleAutoLogout(); // (SỬA) Gọi logout nếu 401
-        } else {
-            throw new Error((await res.json()).detail);
-        }
-    } catch (error) {
-        container.innerHTML = `<li>Lỗi tải.</li>`;
-        console.error("Lỗi widget companion:", error.message);
-    }
+        } else if (res.status === 401) handleAutoLogout();
+    } catch (error) { container.innerHTML = `<li>Lỗi tải.</li>`; }
 }

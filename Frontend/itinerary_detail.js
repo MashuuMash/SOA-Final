@@ -1,4 +1,7 @@
-// === HÀM HỖ TRỢ (Copy từ main.js) ===
+// Tệp: SOA-Final/Frontend/itinerary_detail.js
+// (PHIÊN BẢN ĐÃ FIX LỖI NULL VÀ CẬP NHẬT RATING)
+
+// === HÀM HỖ TRỢ ===
 function formatCurrency(number) {
     if (typeof number !== 'number') number = 0;
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(number);
@@ -20,7 +23,7 @@ function handleAutoLogout() {
 
 // === BIẾN TOÀN CỤC ===
 let token = null;
-let loggedInUser = null; // (MỚI)
+let loggedInUser = null;
 let currentItineraryId = null;
 let currentItineraryData = null;
 
@@ -37,17 +40,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-        loggedInUser = JSON.parse(userInfoString); // (SỬA)
-        updateNavAvatar(loggedInUser.avatar_url); // (SỬA)
+        loggedInUser = JSON.parse(userInfoString);
+        updateNavAvatar(loggedInUser.avatar_url);
     } catch (e) {
         handleAutoLogout();
         return;
     }
     
-    // (SỬA) Gọi hàm mới với 'role'
     setupAvatarDropdown(loggedInUser.role);
     
-    // 3. Lấy ID từ URL
+    // Lấy ID từ URL
     const urlParams = new URLSearchParams(window.location.search);
     currentItineraryId = urlParams.get('id');
 
@@ -57,16 +59,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // 4. Tải dữ liệu chi tiết
+    // Tải dữ liệu chi tiết
     loadItineraryDetails(currentItineraryId);
 
-    // 5. Gắn sự kiện cho nút Lưu và Comment
+    // Gắn sự kiện
     document.getElementById("save-favorite-btn").addEventListener("click", handleSaveItinerary);
-    document.getElementById("review-form").addEventListener("submit", handlePostReview);
+    document.getElementById("review-form").addEventListener("submit", handlePostReview); // Form review
     document.getElementById("copy-itinerary-btn").addEventListener("click", handleCopyItinerary);
 });
 
-// === (MỚI) CHUẨN HÓA CÁC HÀM NAV ===
+// === CÁC HÀM NAV ===
 function updateNavAvatar(avatarUrl) {
     const avatarImg = document.getElementById("nav-avatar");
     if (avatarImg) {
@@ -79,30 +81,22 @@ function setupAvatarDropdown(role) {
     if (!dropdownMenu) return;
 
     let menuHtml = `
-        <a href="profile.html" class="dropdown-item">
-            <i class="fas fa-user"></i> Trang cá nhân
-        </a>
+        <a href="profile.html" class="dropdown-item"><i class="fas fa-user"></i> Trang cá nhân</a>
     `;
 
-    // LOGIC PHÂN QUYỀN (UC09)
     if (role === 'Contributor' || role === 'Moderator') {
-        menuHtml += `
-            <a href="add_destination.html" class="dropdown-item">
-                <i class="fas fa-map-marker-alt"></i> Đóng góp Địa điểm
-            </a>
-        `;
+        menuHtml += `<a href="add_destination.html" class="dropdown-item"><i class="fas fa-map-marker-alt"></i> Đóng góp Địa điểm</a>`;
     }
 
-    menuHtml += `
-        <button id="logout-btn" class="dropdown-item">
-            <i class="fas fa-sign-out-alt"></i> Đăng xuất
-        </button>
-    `;
+    menuHtml += `<button id="logout-btn" class="dropdown-item"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>`;
     dropdownMenu.innerHTML = menuHtml;
     
-    // Gắn sự kiện (phải gắn lại sau khi innerHTML)
     const avatar = document.getElementById("nav-avatar");
-    avatar.addEventListener("click", (e) => {
+    // Reset listener cũ bằng cloneNode
+    const newAvatar = avatar.cloneNode(true);
+    avatar.parentNode.replaceChild(newAvatar, avatar);
+
+    newAvatar.addEventListener("click", (e) => {
         e.stopPropagation();
         dropdownMenu.classList.toggle("open");
     });
@@ -117,8 +111,6 @@ function setupAvatarDropdown(role) {
         window.location.href = "login.html";
     });
 }
-// === KẾT THÚC HÀM NAV ===
-
 
 // === HÀM TẢI DỮ LIỆU ===
 async function loadItineraryDetails(id) {
@@ -131,9 +123,12 @@ async function loadItineraryDetails(id) {
         if (res.ok) {
             const data = await res.json();
             currentItineraryData = data;
+            
+            // Render các phần
             renderDetails(data.info);
             renderTimeline(data.locations);
-            renderComments(data.comments);
+            renderReviews(data.comments); // (SỬA) Gọi hàm renderReviews mới
+            
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
@@ -145,28 +140,39 @@ async function loadItineraryDetails(id) {
     }
 }
 
-// === HÀM "VẼ" RA GIAO DIỆN ===
+// === CÁC HÀM RENDER ===
 
+// 1. Render Thông tin chung & Rating trung bình
 function renderDetails(info) {
     document.getElementById("itinerary-name").textContent = info.name;
     
-    // (SỬA) Cập nhật lại logic link
     const authorUsername = info.author_username || "";
-    document.getElementById("itinerary-author").innerHTML = `
+    const authorEl = document.getElementById("itinerary-author");
+    
+    authorEl.innerHTML = `
         Tác giả: 
         <a href="profile.html?username=${authorUsername}" class="profile-link">
             <strong>${info.author_name}</strong>
         </a>
     `;
-    document.getElementById("itinerary-author").insertAdjacentHTML('afterend', ratingHtml);
-    document.getElementById("itinerary-description").textContent = info.description || "Chưa có mô tả.";
+
+    // (SỬA LỖI KHỞI TẠO) Khai báo ratingHtml trước khi dùng
     const ratingHtml = `
-        <div style="margin: 10px 0;">
+        <div class="rating-container" style="margin: 10px 0;">
             <span style="font-size: 1.5rem; font-weight:bold; color:#333;">${parseFloat(info.avg_rating).toFixed(1)}</span>
             ${generateStars(Math.round(info.avg_rating))}
             <span style="color:#666; font-size: 0.9rem;">(${info.review_count} đánh giá)</span>
         </div>
     `;
+
+    // Xóa rating cũ nếu có để tránh trùng lặp
+    if (authorEl.nextElementSibling && authorEl.nextElementSibling.classList.contains('rating-container')) {
+        authorEl.nextElementSibling.remove();
+    }
+    authorEl.insertAdjacentHTML('afterend', ratingHtml);
+
+    document.getElementById("itinerary-description").textContent = info.description || "Chưa có mô tả.";
+    
     const saveBtn = document.getElementById("save-favorite-btn");
     if (info.is_saved_by_user) {
         saveBtn.textContent = "Đã lưu vào yêu thích";
@@ -175,6 +181,7 @@ function renderDetails(info) {
     }
 }
 
+// 2. Render Timeline
 function renderTimeline(locations) {
     const container = document.getElementById("timeline-locations");
     if (!locations || locations.length === 0) {
@@ -184,13 +191,12 @@ function renderTimeline(locations) {
     
     container.innerHTML = "<h3>Timeline Lộ trình</h3>";
     locations.forEach(loc => {
-        
-        // (MỚI) Thêm nút báo cáo địa điểm (UC11)
+        // Nút báo cáo địa điểm
         let reportButton = `
             <span class="comment-actions">
                 <a href="#" class="comment-report-btn" 
                    onclick="event.preventDefault(); handleReportLocation(${loc.id});">
-                   Báo cáo địa điểm
+                   <i class="fas fa-flag"></i> Báo cáo địa điểm
                 </a>
             </span>
         `;
@@ -198,7 +204,8 @@ function renderTimeline(locations) {
         container.innerHTML += `
             <div class="location-item">
                 <div class="location-item-order">${loc.order_index + 1}</div>
-                <div style="flex: 1;"> <p class="location-name">${loc.name}</p>
+                <div style="flex: 1;"> 
+                    <p class="location-name">${loc.name}</p>
                     <p class="location-category">
                         (${formatCategory(loc.category)}) - 
                         ${formatCurrency(loc.estimated_cost)} - 
@@ -211,383 +218,9 @@ function renderTimeline(locations) {
     });
 }
 
-function renderComments(comments) {
-    const container = document.getElementById("comments-list");
-    document.getElementById("comment-count").textContent = comments.length;
-    
-    if (!comments || comments.length === 0) {
-        container.innerHTML = "<p>Chưa có bình luận nào.</p>";
-        return;
-    }
-
-    container.innerHTML = "";
-    comments.forEach(comment => {
-        const authorUsername = comment.author_username || "";
-        
-        // (MỚI) Logic nút báo cáo
-        let reportButton = '';
-        if (loggedInUser.username !== authorUsername) {
-            reportButton = `
-                <span class="comment-actions">
-                    <a href="#" class="comment-report-btn" 
-                       onclick="event.preventDefault(); handleReportComment(${comment.id});">
-                       Báo cáo
-                    </a>
-                </span>
-            `;
-        }
-
-        container.innerHTML += `
-            <div class="comment">
-                ${reportButton} 
-                <p class="comment-author">
-                    <a href="profile.html?username=${authorUsername}" class="profile-link">
-                        ${comment.author_name}
-                    </a>
-                </p>
-                <p class="comment-date">${new Date(comment.created_at).toLocaleString('vi-VN')}</p>
-                <p class="comment-body">${comment.content}</p>
-            </div>
-        `;
-    });
-}
-
-// === HÀM XỬ LÝ SỰ KIỆN ===
-
-async function handleSaveItinerary() {
-    const saveBtn = document.getElementById("save-favorite-btn");
-    saveBtn.disabled = true;
-    
-    try {
-        const res = await fetch("http://127.0.0.1:8000/bff/save-favorite", {
-            method: "POST",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ itinerary_id: currentItineraryId })
-        });
-
-        if (res.ok) {
-            saveBtn.textContent = "Đã lưu thành công!";
-            saveBtn.classList.add("saved");
-        } else if (res.status === 401) {
-            handleAutoLogout();
-        } else {
-            const err = await res.json();
-            throw new Error(err.detail);
-        }
-    } catch (error) {
-        alert(`Lỗi: ${error.message}`);
-        saveBtn.disabled = false;
-    }
-}
-
-async function handlePostReview(event) {
-    event.preventDefault();
-    
-    const contentInput = document.getElementById("review-content");
-    const content = contentInput.value.trim();
-    const msgElement = document.getElementById("detail-msg");
-    
-    // Lấy giá trị sao đã chọn (radio button)
-    const ratingInput = document.querySelector('input[name="rating"]:checked');
-    
-    // Validate
-    if (!ratingInput) {
-        alert("Vui lòng chọn số sao đánh giá!");
-        return;
-    }
-    
-    const rating = parseInt(ratingInput.value);
-    
-    // (Tùy chọn) Yêu cầu nội dung nếu đánh giá thấp
-    if (rating <= 3 && content.length < 5) {
-        msgElement.textContent = "Với đánh giá thấp, vui lòng cho biết lý do cụ thể hơn.";
-        msgElement.style.color = "red";
-        return;
-    }
-
-    const submitBtn = event.target.querySelector('button[type="submit"]');
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Đang gửi...";
-
-    try {
-        const res = await fetch("http://127.0.0.1:8000/bff/post-review", {
-            method: "POST",
-            headers: { 
-                'Authorization': `Bearer ${token}`, 
-                'Content-Type': 'application/json' 
-            },
-            body: JSON.stringify({
-                itinerary_id: parseInt(currentItineraryId),
-                content: content,
-                rating: rating
-            })
-        });
-
-        if (res.ok) {
-            msgElement.textContent = "Đánh giá thành công!";
-            msgElement.style.color = "green";
-            
-            // Reset form
-            contentInput.value = "";
-            // Reset sao về 5
-            document.getElementById("star5").checked = true; 
-            
-            // Tải lại chi tiết để cập nhật danh sách review và điểm trung bình
-            loadItineraryDetails(currentItineraryId);
-            
-        } else if (res.status === 401) {
-            handleAutoLogout();
-        } else {
-            const err = await res.json();
-            throw new Error(err.detail || "Lỗi khi gửi đánh giá.");
-        }
-    } catch (e) {
-        msgElement.textContent = `Lỗi: ${e.message}`;
-        msgElement.style.color = "red";
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Gửi Đánh giá";
-    }
-}
-// (MỚI) HÀM XỬ LÝ BÁO CÁO BÌNH LUẬN (UC13)
-async function handleReportComment(commentId) {
-    const reason = prompt("Vui lòng nhập lý do báo cáo bình luận này:");
-    if (!reason || reason.length < 5) {
-        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
-        return;
-    }
-
-    try {
-        const payload = {
-            comment_id: commentId,
-            reason: reason
-        };
-
-        const res = await fetch("http://127.0.0.1:8000/bff/reports/comment", {
-            method: "POST",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-
-        if (res.ok) {
-            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
-        } else if (res.status === 401) {
-            handleAutoLogout();
-        } else {
-            throw new Error((await res.json()).detail);
-        }
-    } catch (error) {
-        alert(`Lỗi: ${error.message}`);
-    }
-}
-
-// (MỚI) HÀM XỬ LÝ BÁO CÁO ĐỊA ĐIỂM (UC11)
-async function handleReportLocation(locationId) {
-    const reason = prompt("Vui lòng nhập lý do báo cáo địa điểm này (ví dụ: đóng cửa, sai thông tin):");
-    if (!reason || reason.length < 5) {
-        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
-        return;
-    }
-
-    try {
-        const payload = {
-            report_type: 'location',
-            location_id: locationId,
-            reason: reason
-        };
-
-        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
-            method: "POST",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-
-        if (res.ok) {
-            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
-        } else if (res.status === 401) {
-            handleAutoLogout();
-        } else {
-            throw new Error((await res.json()).detail);
-        }
-    } catch (error) {
-        alert(`Lỗi: ${error.message}`);
-    }
-}
-
-// (MỚI) HÀM XỬ LÝ BÁO CÁO ĐỊA ĐIỂM (UC11)
-async function handleReportLocation(locationId) {
-    const reason = prompt("Vui lòng nhập lý do báo cáo địa điểm này (ví dụ: đóng cửa, sai thông tin):");
-    if (!reason || reason.length < 5) {
-        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
-        return;
-    }
-
-    try {
-        const payload = {
-            report_type: 'location', // Đúng theo CSDL
-            location_id: locationId,
-            reason: reason,
-            group_id: null, // Không liên quan đến nhóm
-            reported_user_id: null // Không báo cáo user
-        };
-
-        // Dùng chung API báo cáo
-        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
-            method: "POST",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-
-        if (res.ok) {
-            alert("Báo cáo của bạn đã được gửi. Cảm ơn bạn!");
-        } else if (res.status === 401) {
-            handleAutoLogout();
-        } else {
-            throw new Error((await res.json()).detail);
-        }
-    } catch (error) {
-        alert(`Lỗi: ${error.message}`);
-    }
-}
-
-function handleCopyItinerary() {
-    if (!currentItineraryData) {
-        alert("Lỗi: Dữ liệu lộ trình chưa tải xong. Vui lòng thử lại.");
-        return;
-    }
-    
-    // (MỚI) Chuẩn bị data để copy
-    // Chúng ta chỉ copy những gì create_itinerary.js cần
-    const dataToCopy = {
-        name: currentItineraryData.info.name + " (Bản sao)",
-        description: currentItineraryData.info.description,
-        locations: currentItineraryData.locations.map(loc => ({
-            // Lấy TẤT CẢ dữ liệu của địa điểm gốc
-            id: loc.id,
-            name: loc.name,
-            description: loc.description,
-            image_url: loc.image_url,
-            latitude: loc.latitude,
-            longitude: loc.longitude,
-            estimated_cost: loc.estimated_cost,
-            estimated_duration_hours: loc.estimated_duration_hours,
-            category: loc.category
-        }))
-    };
-    
-    try {
-        // (MỚI) Dùng sessionStorage để truyền data qua trang khác
-        sessionStorage.setItem("itineraryToCopy", JSON.stringify(dataToCopy));
-        alert("Đã sao chép! Đang chuyển bạn đến trang tùy chỉnh...");
-        window.location.href = "create_itinerary.html";
-    } catch (e) {
-        // Có thể lỗi nếu CSDL quá lớn
-        alert("Lỗi khi sao chép: " + e.message);
-    }
-}
-
-function checkAndLoadCopiedItinerary() {
-    const dataString = sessionStorage.getItem("itineraryToCopy");
-    if (!dataString) return; // Không có gì để copy
-
-    try {
-        const data = JSON.parse(dataString);
-        
-        // 1. Điền thông tin
-        document.getElementById("itinerary-name").value = data.name;
-        document.getElementById("itinerary-description").value = data.description;
-        
-        // 2. Điền timeline (thêm các trường custom)
-        timelineLocations = data.locations.map(loc => ({
-            ...loc, // Lấy tất cả data gốc (id, name, desc, image, lat, lng, v.v.)
-            // Khởi tạo trường custom bằng giá trị gốc
-            custom_cost: loc.estimated_cost,
-            custom_duration_hours: loc.estimated_duration_hours,
-            custom_category: loc.category
-        }));
-
-        // 3. Vẽ lại
-        renderTimeline();
-        
-        // 4. Xóa khỏi session
-        sessionStorage.removeItem("itineraryToCopy");
-
-    } catch (e) {
-        console.error("Lỗi parse data copy:", e);
-        sessionStorage.removeItem("itineraryToCopy");
-    }
-}
-function handleCopyItinerary() {
-    if (!currentItineraryData) {
-        alert("Lỗi: Dữ liệu lộ trình chưa tải xong. Vui lòng thử lại.");
-        return;
-    }
-    
-    // (MỚI) Chuẩn bị data để copy
-    // Chúng ta copy mọi thứ mà create_itinerary.js cần
-    const dataToCopy = {
-        name: currentItineraryData.info.name + " (Bản sao)",
-        description: currentItineraryData.info.description,
-        
-        // Lấy locations và khởi tạo các trường 'custom'
-        locations: currentItineraryData.locations.map(loc => ({
-            // Lấy tất cả data gốc (id, name, desc, image, lat, lng, v.v.)
-            id: loc.id,
-            name: loc.name,
-            description: loc.description,
-            image_url: loc.image_url,
-            latitude: loc.latitude,
-            longitude: loc.longitude,
-            estimated_cost: loc.estimated_cost,
-            estimated_duration_hours: loc.estimated_duration_hours,
-            category: loc.category,
-            
-            // Khởi tạo trường custom bằng giá trị gốc
-            // (Quan trọng để logic "Sửa" ở trang create hoạt động)
-            custom_cost: loc.estimated_cost,
-            custom_duration_hours: loc.estimated_duration_hours,
-            custom_category: loc.category
-        }))
-    };
-    
-    try {
-        // (MỚI) Dùng sessionStorage để truyền data qua trang khác
-        sessionStorage.setItem("itineraryToCopy", JSON.stringify(dataToCopy));
-        
-        // (SỬA) Xóa alert và đi thẳng
-        window.location.href = "create_itinerary.html";
-    } catch (e) {
-        // Có thể lỗi nếu CSDL quá lớn
-        alert("Lỗi khi sao chép: " + e.message);
-    }
-}
-
-function generateStars(rating) {
-    let html = '<span class="stars-display">';
-    for (let i = 1; i <= 5; i++) {
-        if (i <= rating) {
-            html += '<i class="fas fa-star"></i>';
-        } else {
-            html += '<i class="far fa-star"></i>'; // Sao rỗng
-        }
-    }
-    html += '</span>';
-    return html;
-}
-
+// 3. Render Reviews (Thay thế renderComments cũ)
 function renderReviews(reviews) {
+    // (SỬA LỖI NULL) Dùng đúng ID trong HTML mới
     const container = document.getElementById("reviews-list");
     const countElement = document.getElementById("review-count");
     
@@ -602,7 +235,7 @@ function renderReviews(reviews) {
     reviews.forEach(rev => {
         const authorUsername = rev.author_username || "";
         
-        // Logic nút báo cáo: Không hiện nếu là review của chính mình
+        // Nút báo cáo review
         let reportButton = '';
         if (loggedInUser && loggedInUser.username !== authorUsername) {
             reportButton = `
@@ -641,3 +274,193 @@ function renderReviews(reviews) {
         `;
     });
 }
+
+// Hàm tạo sao (cho cả renderDetails và renderReviews)
+function generateStars(rating) {
+    let html = '<span class="stars-display" style="color: #ffc107; font-size: 0.9rem;">';
+    for (let i = 1; i <= 5; i++) {
+        if (i <= rating) {
+            html += '<i class="fas fa-star"></i>';
+        } else {
+            html += '<i class="far fa-star" style="color: #ccc;"></i>';
+        }
+    }
+    html += '</span>';
+    return html;
+}
+
+// === CÁC HÀM XỬ LÝ SỰ KIỆN ===
+
+async function handlePostReview(event) {
+    event.preventDefault();
+    
+    const contentInput = document.getElementById("review-content");
+    const content = contentInput.value.trim();
+    const msgElement = document.getElementById("detail-msg");
+    
+    // Lấy giá trị sao
+    const ratingInput = document.querySelector('input[name="rating"]:checked');
+    
+    if (!ratingInput) {
+        alert("Vui lòng chọn số sao đánh giá!");
+        return;
+    }
+    
+    const rating = parseInt(ratingInput.value);
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Đang gửi...";
+
+    try {
+        const res = await fetch("http://127.0.0.1:8000/bff/post-review", {
+            method: "POST",
+            headers: { 
+                'Authorization': `Bearer ${token}`, 
+                'Content-Type': 'application/json' 
+            },
+            body: JSON.stringify({
+                itinerary_id: parseInt(currentItineraryId),
+                content: content,
+                rating: rating
+            })
+        });
+
+        if (res.ok) {
+            msgElement.textContent = "Đánh giá thành công!";
+            msgElement.style.color = "green";
+            
+            contentInput.value = "";
+            document.getElementById("star5").checked = true; 
+            
+            // Tải lại trang để thấy review mới
+            loadItineraryDetails(currentItineraryId);
+            
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            const err = await res.json();
+            throw new Error(err.detail || "Lỗi khi gửi đánh giá.");
+        }
+    } catch (e) {
+        msgElement.textContent = `Lỗi: ${e.message}`;
+        msgElement.style.color = "red";
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Gửi Đánh giá";
+    }
+}
+
+async function handleReportReview(reviewId) {
+    const reason = prompt("Vui lòng nhập lý do báo cáo đánh giá này:");
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
+
+    try {
+        const payload = {
+            review_id: reviewId, // Backend mong đợi review_id
+            reason: reason
+        };
+
+        // Gọi API báo cáo review (đã sửa trong backend)
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/review", { // URL endpoint mới nếu có, hoặc dùng chung
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Báo cáo đã được gửi. Cảm ơn bạn!");
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
+    }
+}
+
+async function handleSaveItinerary() {
+    const saveBtn = document.getElementById("save-favorite-btn");
+    saveBtn.disabled = true;
+    
+    try {
+        const res = await fetch("http://127.0.0.1:8000/bff/save-favorite", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ itinerary_id: currentItineraryId })
+        });
+
+        if (res.ok) {
+            saveBtn.textContent = "Đã lưu thành công!";
+            saveBtn.classList.add("saved");
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            const err = await res.json();
+            throw new Error(err.detail);
+        }
+    } catch (error) {
+        alert(`Lỗi: ${error.message}`);
+        saveBtn.disabled = false;
+    }
+}
+
+function handleCopyItinerary() {
+    if (!currentItineraryData) {
+        alert("Lỗi: Dữ liệu chưa tải xong.");
+        return;
+    }
+    
+    const dataToCopy = {
+        name: currentItineraryData.info.name + " (Bản sao)",
+        description: currentItineraryData.info.description,
+        locations: currentItineraryData.locations.map(loc => ({
+            id: loc.id,
+            name: loc.name,
+            description: loc.description,
+            image_url: loc.image_url,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            estimated_cost: loc.estimated_cost,
+            estimated_duration_hours: loc.estimated_duration_hours,
+            category: loc.category,
+            custom_cost: loc.estimated_cost,
+            custom_duration_hours: loc.estimated_duration_hours,
+            custom_category: loc.category
+        }))
+    };
+    
+    sessionStorage.setItem("itineraryToCopy", JSON.stringify(dataToCopy));
+    window.location.href = "create_itinerary.html";
+}
+
+// Báo cáo địa điểm
+async function handleReportLocation(locationId) {
+    const reason = prompt("Lý do báo cáo địa điểm này?");
+    if (!reason || reason.length < 5) {
+        alert("Lý do quá ngắn.");
+        return;
+    }
+    try {
+        const payload = {
+            report_type: 'location',
+            location_id: locationId,
+            reason: reason
+        };
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
+            method: "POST",
+            headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) alert("Đã gửi báo cáo.");
+        else throw new Error((await res.json()).detail);
+    } catch (e) { alert(e.message); }
+} 
