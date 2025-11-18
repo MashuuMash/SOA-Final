@@ -393,7 +393,7 @@ def get_public_itineraries(
         cursor.close()
         conn.close()
 
-# --- (MỚI) ENDPOINT 4.A: CHỈ TÌM TRONG CSDL ---
+# --- (SỬA) ENDPOINT 4.A: CHỈ TÌM TRONG CSDL ---
 @itinerary_app.post("/itinerary/find-location-db")
 def find_location_db(
     query: str = Form(...),
@@ -409,11 +409,12 @@ def find_location_db(
     try:
         search_query = f"%{query}%"
         
+        # (SỬA) Đã xóa điều kiện "AND status = 'active'"
         query_db = """
             SELECT id, name, description, image_url, latitude, longitude, 
                    estimated_cost, estimated_duration_hours, category
             FROM locations
-            WHERE name LIKE %s AND status = 'active'
+            WHERE name LIKE %s
         """
         params = [search_query]
         
@@ -442,7 +443,7 @@ def find_location_db(
         cursor.close()
         conn.close()
 
-# --- (SỬA LẠI) ENDPOINT 4.B: TÌM API (TỐI ƯU HÓA, TRÁNH GỌI TRÙNG) ---
+# --- (SỬA) ENDPOINT 4.B: TÌM API (TỐI ƯU HÓA) ---
 @itinerary_app.post("/itinerary/find-location-api")
 def find_location_api(query: str = Form(...)):
     print(f"ItineraryService (8004): Nhận yêu cầu tìm API TỐI ƯU HÓA: query={query}")
@@ -451,7 +452,7 @@ def find_location_api(query: str = Form(...)):
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
     
     try:
-        # 1. Gọi Map Service (Port 8003) - Lấy 5 kết quả
+        # 1. Gọi Map Service (Port 8003)
         print("Đang gọi Map Service (Port 8003) endpoint /map/places-search...")
         res = requests.post(f"{MAP_SERVICE_URL}/map/places-search", json={"query": query} ) 
         
@@ -475,6 +476,8 @@ def find_location_api(query: str = Form(...)):
 
         cursor_check = conn.cursor(dictionary=True)
         placeholders = ', '.join(['%s'] * len(place_ids_from_api))
+        
+        # (LƯU Ý) Câu query SELECT vẫn giữ nguyên
         query_check_db = f"SELECT * FROM locations WHERE google_place_id IN ({placeholders})"
         
         cursor_check.execute(query_check_db, tuple(place_ids_from_api))
@@ -491,11 +494,13 @@ def find_location_api(query: str = Form(...)):
 
         if place_ids_to_fetch:
             insert_data_list = []
+            
+            # (SỬA QUAN TRỌNG) Đã xóa cột 'status' và giá trị 'active' khỏi câu lệnh INSERT
             query_insert = """
                 INSERT INTO locations 
                 (name, description, latitude, longitude, google_place_id, image_url,
-                 estimated_cost, estimated_duration_hours, category, status)
-                VALUES (%s, %s, %s, %s, %s, %s, 0, 1, 'other', 'active')
+                 estimated_cost, estimated_duration_hours, category)
+                VALUES (%s, %s, %s, %s, %s, %s, 0, 1, 'other')
             """
             
             for pid in place_ids_to_fetch:
@@ -525,6 +530,7 @@ def find_location_api(query: str = Form(...)):
                 conn.commit()
                 cursor_insert.close()
                 
+                # Select lại dữ liệu vừa insert
                 cursor_select_new = conn.cursor(dictionary=True)
                 placeholders_new = ', '.join(['%s'] * len(place_ids_to_fetch))
                 query_select_new = f"SELECT * FROM locations WHERE google_place_id IN ({placeholders_new})"
