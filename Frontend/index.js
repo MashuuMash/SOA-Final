@@ -7,7 +7,7 @@ function formatCurrency(number) {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(number);
 }
 function formatCategory(category) {
-    switch(category) {
+    switch (category) {
         case 'food': return 'Ẩm thực';
         case 'sightseeing': return 'Tham quan';
         case 'hotel': return 'Nghỉ ngơi';
@@ -18,12 +18,13 @@ function handleAutoLogout() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user_info");
     alert("Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.");
-    window.location.href = "login.html"; 
+    window.location.href = "login.html";
 }
 
 // === BIẾN TOÀN CỤC ===
 let token = null;
-let loggedInUser = null; 
+let loggedInUser = null;
+// (MỚI) Biến lưu trạng thái tìm kiếm/lọc
 let currentPage = 1;
 let currentQuery = null; 
 let currentDuration = null;
@@ -31,8 +32,8 @@ let currentBudget = null;
 
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
-    
-    // 1. Lấy thông tin đăng nhập
+
+    // --- 1. Lấy thông tin đăng nhập ---
     token = localStorage.getItem("access_token");
     const userInfoString = localStorage.getItem("user_info");
 
@@ -49,30 +50,51 @@ document.addEventListener("DOMContentLoaded", () => {
         handleAutoLogout();
         return;
     }
-    
+
     setupAvatarDropdown(loggedInUser.role);
-    
-    // 2. Tải dữ liệu ban đầu
-    loadPublicItineraries(); 
+
+    // Lấy form
+    const filterForm = document.getElementById("filter-form");
+
+    // Tải dữ liệu ban đầu
+    loadPublicItineraries();
     loadSavedItinerariesWidget();
     loadCompanionWidget();
 
-    // 3. Gắn sự kiện lọc
-    const filterForm = document.getElementById("filter-form"); 
+    // Gắn sự kiện cho form
     filterForm.addEventListener("submit", (event) => {
-        event.preventDefault(); 
-        
+        event.preventDefault();
+        console.log("Form submitted - applying filters");
+
+        // Lấy giá trị từ form
         const queryValue = document.getElementById("search-query-input").value;
-        const durationValue = document.getElementById("duration").value;
-        const budgetValue = document.getElementById("budget").value;
-        
-        currentPage = 1; // Reset về trang 1
-        
-        currentQuery = (queryValue && queryValue.trim() !== "") ? queryValue.trim() : null;
-        currentDuration = (durationValue && durationValue !== "") ? parseFloat(durationValue.replace('h', '')) : null;
+        const durationSelect = document.getElementById("duration");
+        const durationValue = durationSelect.value; // Đây là string
+        const budgetInput = document.getElementById("budget");
+        const budgetValue = budgetInput.value;
+
+        // Reset về trang 1
+        currentPage = 1;
+
+        // Xử lý giá trị rỗng - QUAN TRỌNG: Xử lý string rỗng
+        currentQuery = queryValue.trim() || null;
+
+        // durationValue là string, cần xử lý string rỗng
+        currentDuration = (durationValue && durationValue !== "") ? parseFloat(durationValue) : null;
+
+        // budgetValue có thể là string rỗng
         currentBudget = (budgetValue && budgetValue !== "") ? parseFloat(budgetValue) : null;
-        
-        loadPublicItineraries(); 
+
+        console.log("Filters after processing:", {
+            currentQuery,
+            currentDuration,
+            currentBudget,
+            durationValue: durationValue, // Debug giá trị gốc
+            budgetValue: budgetValue      // Debug giá trị gốc
+        });
+
+        // Gọi hàm load với bộ lọc
+        loadPublicItineraries();
     });
 });
 
@@ -92,7 +114,7 @@ function setupAvatarDropdown(role) {
     }
     menuHtml += `<button id="logout-btn" class="dropdown-item"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>`;
     dropdownMenu.innerHTML = menuHtml;
-    
+
     const avatar = document.getElementById("nav-avatar");
     // Clone để xóa listener cũ
     const newAvatar = avatar.cloneNode(true);
@@ -101,7 +123,7 @@ function setupAvatarDropdown(role) {
     newAvatar.addEventListener("click", (e) => { e.stopPropagation(); dropdownMenu.classList.toggle("open"); });
     window.addEventListener("click", () => { if (dropdownMenu.classList.contains("open")) dropdownMenu.classList.remove("open"); });
     document.getElementById("logout-btn").addEventListener("click", () => {
-        localStorage.clear(); 
+        localStorage.clear();
         alert("Đăng xuất thành công!");
         window.location.href = "login.html";
     });
@@ -112,11 +134,20 @@ function setupAvatarDropdown(role) {
 async function loadPublicItineraries() {
     const container = document.querySelector(".main-content");
     container.innerHTML = '<h3><i class="fas fa-spinner fa-spin"></i> Đang tải lộ trình...</h3>';
-    
+
     const formData = new FormData();
-    if (currentQuery) formData.append("query", currentQuery);
-    if (currentDuration !== null) formData.append("duration", currentDuration);
-    if (currentBudget !== null) formData.append("budget", currentBudget);
+
+    // (SỬA) Kiểm tra 'is not null'
+    if (currentQuery) {
+        formData.append("query", currentQuery);
+    }
+    if (currentDuration !== null) {
+        formData.append("duration", currentDuration);
+    }
+    if (currentBudget !== null) {
+        formData.append("budget", currentBudget);
+    }
+
     formData.append("page", currentPage);
 
     try {
@@ -127,14 +158,17 @@ async function loadPublicItineraries() {
         });
 
         if (res.ok) {
-            const data = await res.json(); 
+            const data = await res.json();
             let title = "Khám phá lộ trình từ cộng đồng";
-            if (currentQuery) title = `Kết quả tìm kiếm cho: "${currentQuery}"`;
-            else if (currentBudget !== null || currentDuration !== null) title = "Kết quả lọc";
-            
-            renderItineraryList(data.itineraries, container, title); 
-            renderPagination(data.total_pages, data.current_page, container); 
-            
+            if (currentQuery) {
+                title = `Kết quả tìm kiếm cho: "${currentQuery}"`;
+            } else if (currentBudget !== null || currentDuration !== null) { // (SỬA) Kiểm tra not null
+                title = "Kết quả lọc";
+            }
+
+            renderItineraryList(data.itineraries, container, title);
+            renderPagination(data.total_pages, data.current_page, container);
+
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
@@ -155,12 +189,8 @@ function renderItineraryList(itineraries, container, title) {
         return;
     }
 
-   itineraries.forEach(itinerary => {
-        const authorUsername = itinerary.author_username || ""; 
-        
-        // (MỚI) Lấy thông tin rating
-        const avgRating = parseFloat(itinerary.avg_rating || 0).toFixed(1);
-        const reviewCount = itinerary.review_count || 0;
+    itineraries.forEach(itinerary => {
+        const authorUsername = itinerary.author_username || "";
 
         htmlContent += `
             <article class="itinerary-card">
@@ -194,14 +224,32 @@ function renderItineraryList(itineraries, container, title) {
 }
 
 function renderPagination(totalPages, page, container) {
-    if (totalPages <= 1) return; 
+    if (totalPages <= 1) return;
 
     let paginationHtml = '<div style="margin-top: 20px; text-align: center;">';
-    paginationHtml += `<button class="cta-button" onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>&laquo; Trước</button>`;
-    paginationHtml += `<span style="margin: 0 15px;">Trang <strong>${page}</strong> / <strong>${totalPages}</strong></span>`;
-    paginationHtml += `<button class="cta-button" onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>Tiếp &raquo;</button>`;
+
+    paginationHtml += `
+        <button class="cta-button" 
+                onclick="changePage(${page - 1})" 
+                ${page <= 1 ? 'disabled' : ''}>
+            &laquo; Trước
+        </button>
+    `;
+    paginationHtml += `
+        <span style="margin: 0 15px;">
+            Trang <strong>${page}</strong> / <strong>${totalPages}</strong>
+        </span>
+    `;
+    paginationHtml += `
+        <button class="cta-button" 
+                onclick="changePage(${page + 1})" 
+                ${page >= totalPages ? 'disabled' : ''}>
+            Tiếp &raquo;
+        </button>
+    `;
+
     paginationHtml += '</div>';
-    container.innerHTML += paginationHtml; 
+    container.innerHTML += paginationHtml;
 }
 
 function changePage(page) {
@@ -212,7 +260,8 @@ function changePage(page) {
 // --- CÁC HÀM WIDGET ---
 async function loadSavedItinerariesWidget() {
     const container = document.getElementById("saved-itineraries-widget-list");
-    if (!container) return; 
+    if (!container) return;
+
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/get-saved-itineraries", {
             method: "GET",
@@ -234,7 +283,8 @@ async function loadSavedItinerariesWidget() {
 
 async function loadCompanionWidget() {
     const container = document.getElementById("companion-widget-list");
-    if (!container) return; 
+    if (!container) return;
+
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/groups", {
             method: "GET",
