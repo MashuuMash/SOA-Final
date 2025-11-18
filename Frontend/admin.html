@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - Pocket Trip</title>
+    <title>Moderator Dashboard - Pocket Trip</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <style>
@@ -63,12 +63,23 @@
         .admin-table .btn-approve { color: #28a745; cursor: pointer; }
         .admin-table .btn-reject { color: #dc3545; cursor: pointer; }
         .admin-table .btn-suspend { color: #ffc107; cursor: pointer; font-weight: bold; }
+        .report-type-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .type-location { background-color: #e3f2fd; color: #1976d2; }
+        .type-comment { background-color: #f3e5f5; color: #7b1fa2; }
+        .type-group { background-color: #e8f5e8; color: #388e3c; }
+        .type-user { background-color: #fff3e0; color: #f57c00; }
+        .type-itinerary { background-color: #fce4ec; color: #c2185b; }
     </style>
 </head>
 <body>
 
     <nav class="admin-nav">
-        <h2><i class="fas fa-shield-alt"></i> Admin Dashboard</h2>
+        <h2><i class="fas fa-shield-alt"></i> Moderator Dashboard</h2>
         <div>
             <span class="user-info" id="admin-username">Đang tải...</span>
             <button id="logout-btn"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
@@ -78,65 +89,49 @@
     <div class="admin-container">
         <aside class="admin-sidebar">
             <ul class="nav-links">
-                <li><a href="admin.html?page=locations" id="nav-locations">
-                    <i class="fas fa-check-circle"></i> Duyệt Địa điểm (UC12)
-                </a></li>
-                <li><a href="admin.html?page=comments" id="nav-comments">
-                    <i class="fas fa-comment-slash"></i> Duyệt Bình luận (UC13)
+                <li><a href="admin.html?page=all-reports" id="nav-all-reports">
+                    <i class="fas fa-list-alt"></i> Tất cả Báo cáo
                 </a></li>
                 <li><a href="admin.html?page=groups" id="nav-groups">
-                    <i class="fas fa-users-slash"></i> Duyệt Vi phạm Nhóm (UC14)
+                    <i class="fas fa-users-slash"></i> Duyệt Vi phạm Nhóm
+                </a></li>
+                <li><a href="admin.html?page=itinerary-reports" id="nav-itinerary-reports">
+                    <i class="fas fa-route"></i> Duyệt Báo cáo Lộ trình
+                </a></li>
+                <li><a href="admin.html?page=comments" id="nav-comments">
+                    <i class="fas fa-comment-slash"></i> Duyệt Bình luận
                 </a></li>
                 <li><a href="admin.html?page=location-reports" id="nav-location-reports">
-                    <i class="fas fa-map-pin"></i> Duyệt Báo cáo Địa điểm (UC11)
-                </a></li>
-                <li><a href="admin.html?page=edit-suggestions" id="nav-edit-suggestions">
-                    <i class="fas fa-edit"></i> Duyệt Chỉnh sửa (UC10)
-                </a></li>
-                <li><a href="admin.html?page=roles" id="nav-roles">
-                    <i class="fas fa-user-shield"></i> Quản lý Phân quyền (UC15)
+                    <i class="fas fa-map-pin"></i> Duyệt Báo cáo Địa điểm
                 </a></li>
             </ul>
         </aside>
         <main class="admin-main-content">
             <p id="admin-msg"></p>
             
-            <div id="content-locations">
-                <h3>Địa điểm chờ duyệt (UC12)</h3>
+            <!-- Tất cả báo cáo -->
+            <div id="content-all-reports">
+                <h3><i class="fas fa-list-alt"></i> Tất cả Báo cáo đang chờ</h3>
                 <table class="admin-table">
                     <thead>
                         <tr>
+                            <th>Loại</th>
                             <th>ID</th>
-                            <th>Tên Địa điểm</th>
-                            <th>Địa chỉ</th>
-                            <th>Thể loại</th>
-                            <th>Người gửi</th>
+                            <th>Mục tiêu</th>
+                            <th>Lý do</th>
+                            <th>Người Báo cáo</th>
+                            <th>Thời gian</th>
                             <th>Hành động</th>
                         </tr>
                     </thead>
-                    <tbody id="pending-locations-list">
-                        </tbody>
+                    <tbody id="all-reports-list">
+                    </tbody>
                 </table>
             </div>
 
-            <div id="content-comments" style="display: none;">
-                <h3>Bình luận bị báo cáo (UC13)</h3>
-                <table class="admin-table">
-                    <thead>
-                        <tr>
-                            <th>ID Báo cáo</th>
-                            <th>Nội dung Bình luận</th>
-                            <th>Lý do Báo cáo</th>
-                            <th>Người Báo cáo</th>
-                            <th>Hành động</th>
-                        </tr>
-                    </thead>
-                    <tbody id="pending-comments-list">
-                        </tbody>
-                </table>
-            </div>
+            <!-- Vi phạm Nhóm -->
             <div id="content-groups" style="display: none;">
-                <h3>Vi phạm Nhóm/Thành viên (UC14)</h3>
+                <h3><i class="fas fa-users-slash"></i> Vi phạm Nhóm/Thành viên</h3>
                 <table class="admin-table">
                     <thead>
                         <tr>
@@ -150,58 +145,47 @@
                         </tr>
                     </thead>
                     <tbody id="pending-groups-list">
-                        </tbody>
+                    </tbody>
                 </table>
             </div>
-            <div id="content-location-reports" style="display: none;">
-                <h3>Báo cáo Địa điểm (UC11)</h3>
+
+            <!-- Báo cáo Lộ trình -->
+            <div id="content-itinerary-reports" style="display: none;">
+                <h3><i class="fas fa-route"></i> Báo cáo Lộ trình</h3>
                 <table class="admin-table">
                     <thead>
                         <tr>
                             <th>ID Báo cáo</th>
-                            <th>Tên Địa điểm (ID)</th>
+                            <th>Tên Lộ trình</th>
+                            <th>Chủ sở hữu</th>
                             <th>Lý do</th>
                             <th>Người Báo cáo</th>
                             <th>Hành động</th>
                         </tr>
                     </thead>
-                    <tbody id="pending-location-reports-list">
-                        </tbody>
+                    <tbody id="pending-itinerary-reports-list">
+                    </tbody>
                 </table>
             </div>
-            <div id="content-edit-suggestions" style="display: none;">
-                <h3>Đề xuất Chỉnh sửa Địa điểm (UC10)</h3>
+
+            <!-- Bình luận bị báo cáo -->
+            <div id="content-comments" style="display: none;">
+                <h3><i class="fas fa-comment-slash"></i> Bình luận bị báo cáo</h3>
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>ID Đề xuất</th>
-                            <th>Địa điểm gốc</th>
-                            <th>Nội dung Đề xuất</th>
-                            <th>Người Gửi</th>
+                            <th>ID Báo cáo</th>
+                            <th>Nội dung Bình luận</th>
+                            <th>Lý do Báo cáo</th>
+                            <th>Người Báo cáo</th>
                             <th>Hành động</th>
                         </tr>
                     </thead>
-                    <tbody id="pending-edit-suggestions-list">
-                        </tbody>
+                    <tbody id="pending-comments-list">
+                    </tbody>
                 </table>
             </div>
-            <div id="content-roles" style="display: none;">
-                <h3>Gợi ý Thăng cấp Contributor (UC15)</h3>
-                <p>Đây là danh sách các 'Traveler' có đóng góp tích cực (ví dụ: điểm > 50).</p>
-                <table class="admin-table">
-                    <thead>
-                        <tr>
-                            <th>ID User</th>
-                            <th>Username</th>
-                            <th>Email</th>
-                            <th>Điểm Uy Tín</th>
-                            <th>Hành động</th>
-                        </tr>
-                    </thead>
-                    <tbody id="suggested-contributors-list">
-                        </tbody>
-                </table>
-            </div>
+
         </main>
     </div>
 
