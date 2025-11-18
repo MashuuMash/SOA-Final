@@ -65,7 +65,7 @@ CREATE TABLE itinerary_locations (
     location_id INT NOT NULL,
     order_index INT NOT NULL,
     custom_cost DECIMAL(12, 2) NULL,
-    custom_duration_hours DECIMAL(4, 2) NULL;
+    custom_duration_hours DECIMAL(4, 2) NULL,
     FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE,
     FOREIGN KEY (location_id) REFERENCES locations(id),
     UNIQUE(itinerary_id, location_id)
@@ -115,16 +115,18 @@ CREATE TABLE groups (
     FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
+-- BẢNG REPORTS QUAN TRỌNG - ĐÃ CẬP NHẬT
 CREATE TABLE reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
     reporter_id INT NOT NULL,
 
-    report_type ENUM('location', 'group', 'user', 'comment') NOT NULL,
+    report_type ENUM('location', 'group', 'user', 'comment', 'itinerary') NOT NULL,
 
     location_id INT NULL,
     group_id INT NULL,
     reported_user_id INT NULL,
     reported_comment_id INT NULL,
+    itinerary_id INT NULL, -- MỚI: cho báo cáo lộ trình
 
     reason TEXT NOT NULL,
     status ENUM('new', 'resolved', 'ignored') DEFAULT 'new',
@@ -135,7 +137,8 @@ CREATE TABLE reports (
     FOREIGN KEY (location_id) REFERENCES locations(id),
     FOREIGN KEY (group_id) REFERENCES groups(id),
     FOREIGN KEY (reported_user_id) REFERENCES users(id),
-    FOREIGN KEY (reported_comment_id) REFERENCES comments(id) ON DELETE SET NULL
+    FOREIGN KEY (reported_comment_id) REFERENCES comments(id) ON DELETE SET NULL,
+    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE -- MỚI
 );
 
 CREATE TABLE group_members (
@@ -151,27 +154,7 @@ CREATE TABLE group_members (
     UNIQUE(group_id, user_id)
 );
 
-CREATE TABLE location_edit_suggestions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    location_id INT NOT NULL,
-    suggester_id INT NOT NULL,
-
-    name VARCHAR(255),
-    description TEXT,
-    address VARCHAR(255),
-    category ENUM('food', 'sightseeing', 'hotel', 'other'),
-    estimated_cost DECIMAL(12, 2),
-    estimated_duration_hours DECIMAL(4, 2),
-    latitude DECIMAL(10, 8),
-    longitude DECIMAL(11, 8),
-
-    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    FOREIGN KEY (location_id) REFERENCES locations(id) ON DELETE CASCADE,
-    FOREIGN KEY (suggester_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
+-- Dữ liệu mẫu
 INSERT INTO users (username, email, password_hash, fullname, role)
 VALUES 
 ('traveler_user', 'traveler@gmail.com', SHA2('123456', 256), 'Nguyễn Văn A', 'Traveler'),
@@ -183,77 +166,25 @@ VALUES
 ('Dinh Độc Lập', 'Di tích lịch sử quan trọng tại TP. Hồ Chí Minh.', 10.7769, 106.6954, 65000, 1.5, 'sightseeing',
  (SELECT id FROM users WHERE username='contributor_user'), 'active'),
 ('Bún Đậu Mắm Tôm Hẻm', 'Quán bún đậu nhỏ nhưng rất đông khách.', 10.7725, 106.6980, 55000, 1.0, 'food',
- (SELECT id FROM users WHERE username='contributor_user'), 'active'),
-('Bảo tàng Chứng tích Chiến tranh', 'Nơi lưu giữ những hiện vật, hình ảnh về chiến tranh.', 
- 10.7795, 106.6925, 40000, 2.0, 'sightseeing',
  (SELECT id FROM users WHERE username='contributor_user'), 'active');
 
-DROP TABLE IF EXISTS user_contributions;
-CREATE TABLE user_contributions (
-    user_id INT PRIMARY KEY,
-    points INT DEFAULT 0,
-    level ENUM('New', 'Bronze', 'Silver', 'Gold') DEFAULT 'New',
-    points_to_next_level INT DEFAULT 100,
-    last_calculated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+-- Tạo dữ liệu báo cáo mẫu để test
+INSERT INTO itineraries (user_id, name, description, is_public) 
+VALUES 
+((SELECT id FROM users WHERE username='traveler_user'), 'Lộ trình test bị báo cáo', 'Mô tả lộ trình test', TRUE);
 
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
+INSERT INTO reports (reporter_id, report_type, itinerary_id, reason, status) 
+VALUES 
+((SELECT id FROM users WHERE username='contributor_user'), 'itinerary', 
+ (SELECT id FROM itineraries WHERE name='Lộ trình test bị báo cáo'), 
+ 'Nội dung không phù hợp', 'new');
 
-CREATE TABLE contribution_logs (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    giver_id INT NULL,
-    action ENUM(
-        'photo_upvoted',
-        'itinerary_saved',
-        'comment_helpful',
-        'first_location',
-        'reported_spam'
-    ) NOT NULL,
-    points INT NOT NULL,
-    reason VARCHAR(500),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+INSERT INTO reports (reporter_id, report_type, group_id, reason, status) 
+VALUES 
+((SELECT id FROM users WHERE username='traveler_user'), 'group', 
+ 1, 'Nhóm có hành vi không phù hợp', 'new');
 
-    FOREIGN KEY (user_id) REFERENCES users(id),
-    FOREIGN KEY (giver_id) REFERENCES users(id)
-);
-
-DELIMITER $$
-
-CREATE PROCEDURE sp_recalculate_contribution_points(IN target_user_id INT)
-BEGIN
-    DECLARE total_points INT;
-
-    SELECT COALESCE(SUM(points), 0)
-    INTO total_points
-    FROM contribution_logs
-    WHERE user_id = target_user_id;
-
-    UPDATE user_contributions SET
-        points = total_points,
-        level = CASE
-            WHEN total_points >= 1000 THEN 'Gold'
-            WHEN total_points >= 500 THEN 'Silver'
-            WHEN total_points >= 100 THEN 'Bronze'
-            ELSE 'New'
-        END,
-        points_to_next_level = CASE
-            WHEN total_points >= 1000 THEN 0
-            WHEN total_points >= 500 THEN 1000 - total_points
-            WHEN total_points >= 100 THEN 500 - total_points
-            ELSE 100 - total_points
-        END
-    WHERE user_id = target_user_id;
-
-    UPDATE users
-    SET role = 'Contributor'
-    WHERE id = target_user_id
-      AND role = 'Traveler'
-      AND total_points >= 100;
-END $$
-
-DELIMITER ;
-
+-- Bảng chat nhóm
 CREATE TABLE group_messages (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     group_id    INT          NOT NULL,
