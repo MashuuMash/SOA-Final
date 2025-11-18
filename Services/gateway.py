@@ -214,12 +214,24 @@ async def bff_create_itinerary(
 @gateway.post("/bff/get-public-itineraries")
 def bff_get_public_itineraries(
     query: Optional[str] = Form(None),
+    # (MỚI) Thêm 3 dòng này (cho Yêu cầu 2)
+    duration: Optional[float] = Form(None),
+    budget: Optional[float] = Form(None),
+    page: int = Form(1),
     current_user: dict = Depends(get_current_user)
 ):
-    # ... (Giữ nguyên)
-    payload = {}
-    if query: payload['query'] = query
+    # (SỬA) Cập nhật payload
+    payload = {
+        "query": query,
+        "duration": duration,
+        "budget": budget,
+        "page": page
+    }
+    # Lọc ra giá trị None
+    payload = {k: v for k, v in payload.items() if v is not None and v != ''}
+    
     try:
+        # (SỬA) Gửi data thay vì payload (vì là Form)
         res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))

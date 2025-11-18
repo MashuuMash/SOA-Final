@@ -65,7 +65,8 @@ CREATE TABLE itinerary_locations (
     location_id INT NOT NULL,
     order_index INT NOT NULL,
     custom_cost DECIMAL(12, 2) NULL,
-    custom_duration_hours DECIMAL(4, 2) NULL;
+    custom_duration_hours DECIMAL(4, 2) NULL,
+    custom_category VARCHAR(50) NULL,
     FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE,
     FOREIGN KEY (location_id) REFERENCES locations(id),
     UNIQUE(itinerary_id, location_id)

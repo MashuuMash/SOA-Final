@@ -36,28 +36,31 @@
     </nav>
 
     <div class="main-container">
-
-        <form class="search-section" id="search-form">
-            <input type="text" id="search-query-input" placeholder="Tìm kiếm địa danh (ví dụ: Dinh Độc Lập)...">
-            <button type="submit"><i class="fas fa-search"></i></button>
-        </form>
-        
         <section class="suggestion-hero">
-            <h2>Tìm lộ trình nhanh cho bạn!</h2>
-            <form id="suggestion-form" class="suggestion-form">
+            <h2>Tìm kiếm & Lọc Lộ Trình</h2>
+            
+            <form id="filter-form" class="suggestion-form">
+                
                 <div class="form-group">
-                    <label for="duration">Bạn rảnh bao lâu?</label>
+                    <label for="search-query-input">Tên lộ trình hoặc Địa điểm (Yêu cầu 1)</label>
+                    <input type="text" id="search-query-input" placeholder="Ví dụ: Dinh Độc Lập..." 
+                           style="padding: 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem;">
+                </div>
+
+                <div class="form-group">
+                    <label for="duration">Thời gian rảnh (Tối đa)</label>
                     <select id="duration" name="duration">
-                        <option value="4h">4 giờ (nửa ngày)</option>
+                        <option value="">Bất kỳ</option> <option value="4h">4 giờ (nửa ngày)</option>
                         <option value="8h">8 giờ (một ngày)</option>
                         <option value="2h">2 giờ (ngắn)</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="budget">Ngân sách dự kiến?</label>
+                    <label for="budget">Ngân sách (Tối đa)</label>
                     <input type="number" id="budget" name="budget" placeholder="Ví dụ: 200000" step="50000">
                 </div>
-                <button type="submit" class="cta-button">Gợi ý cho tôi!</button>
+                
+                <button type="submit" class="cta-button">Lọc & Tìm kiếm</button>
             </form>
         </section>
 

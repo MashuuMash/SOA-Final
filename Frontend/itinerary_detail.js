@@ -22,6 +22,7 @@ function handleAutoLogout() {
 let token = null;
 let loggedInUser = null; // (MỚI)
 let currentItineraryId = null;
+let currentItineraryData = null;
 
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
@@ -45,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
     
     // (SỬA) Gọi hàm mới với 'role'
     setupAvatarDropdown(loggedInUser.role);
-
+    
     // 3. Lấy ID từ URL
     const urlParams = new URLSearchParams(window.location.search);
     currentItineraryId = urlParams.get('id');
@@ -62,6 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // 5. Gắn sự kiện cho nút Lưu và Comment
     document.getElementById("save-favorite-btn").addEventListener("click", handleSaveItinerary);
     document.getElementById("comment-form").addEventListener("submit", handlePostComment);
+    document.getElementById("copy-itinerary-btn").addEventListener("click", handleCopyItinerary);
 });
 
 // === (MỚI) CHUẨN HÓA CÁC HÀM NAV ===
@@ -128,6 +130,7 @@ async function loadItineraryDetails(id) {
 
         if (res.ok) {
             const data = await res.json();
+            currentItineraryData = data;
             renderDetails(data.info);
             renderTimeline(data.locations);
             renderComments(data.comments);
@@ -422,5 +425,117 @@ async function handleReportLocation(locationId) {
         }
     } catch (error) {
         alert(`Lỗi: ${error.message}`);
+    }
+}
+
+function handleCopyItinerary() {
+    if (!currentItineraryData) {
+        alert("Lỗi: Dữ liệu lộ trình chưa tải xong. Vui lòng thử lại.");
+        return;
+    }
+    
+    // (MỚI) Chuẩn bị data để copy
+    // Chúng ta chỉ copy những gì create_itinerary.js cần
+    const dataToCopy = {
+        name: currentItineraryData.info.name + " (Bản sao)",
+        description: currentItineraryData.info.description,
+        locations: currentItineraryData.locations.map(loc => ({
+            // Lấy TẤT CẢ dữ liệu của địa điểm gốc
+            id: loc.id,
+            name: loc.name,
+            description: loc.description,
+            image_url: loc.image_url,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            estimated_cost: loc.estimated_cost,
+            estimated_duration_hours: loc.estimated_duration_hours,
+            category: loc.category
+        }))
+    };
+    
+    try {
+        // (MỚI) Dùng sessionStorage để truyền data qua trang khác
+        sessionStorage.setItem("itineraryToCopy", JSON.stringify(dataToCopy));
+        alert("Đã sao chép! Đang chuyển bạn đến trang tùy chỉnh...");
+        window.location.href = "create_itinerary.html";
+    } catch (e) {
+        // Có thể lỗi nếu CSDL quá lớn
+        alert("Lỗi khi sao chép: " + e.message);
+    }
+}
+
+function checkAndLoadCopiedItinerary() {
+    const dataString = sessionStorage.getItem("itineraryToCopy");
+    if (!dataString) return; // Không có gì để copy
+
+    try {
+        const data = JSON.parse(dataString);
+        
+        // 1. Điền thông tin
+        document.getElementById("itinerary-name").value = data.name;
+        document.getElementById("itinerary-description").value = data.description;
+        
+        // 2. Điền timeline (thêm các trường custom)
+        timelineLocations = data.locations.map(loc => ({
+            ...loc, // Lấy tất cả data gốc (id, name, desc, image, lat, lng, v.v.)
+            // Khởi tạo trường custom bằng giá trị gốc
+            custom_cost: loc.estimated_cost,
+            custom_duration_hours: loc.estimated_duration_hours,
+            custom_category: loc.category
+        }));
+
+        // 3. Vẽ lại
+        renderTimeline();
+        
+        // 4. Xóa khỏi session
+        sessionStorage.removeItem("itineraryToCopy");
+
+    } catch (e) {
+        console.error("Lỗi parse data copy:", e);
+        sessionStorage.removeItem("itineraryToCopy");
+    }
+}
+function handleCopyItinerary() {
+    if (!currentItineraryData) {
+        alert("Lỗi: Dữ liệu lộ trình chưa tải xong. Vui lòng thử lại.");
+        return;
+    }
+    
+    // (MỚI) Chuẩn bị data để copy
+    // Chúng ta copy mọi thứ mà create_itinerary.js cần
+    const dataToCopy = {
+        name: currentItineraryData.info.name + " (Bản sao)",
+        description: currentItineraryData.info.description,
+        
+        // Lấy locations và khởi tạo các trường 'custom'
+        locations: currentItineraryData.locations.map(loc => ({
+            // Lấy tất cả data gốc (id, name, desc, image, lat, lng, v.v.)
+            id: loc.id,
+            name: loc.name,
+            description: loc.description,
+            image_url: loc.image_url,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            estimated_cost: loc.estimated_cost,
+            estimated_duration_hours: loc.estimated_duration_hours,
+            category: loc.category,
+            
+            // Khởi tạo trường custom bằng giá trị gốc
+            // (Quan trọng để logic "Sửa" ở trang create hoạt động)
+            custom_cost: loc.estimated_cost,
+            custom_duration_hours: loc.estimated_duration_hours,
+            custom_category: loc.category
+        }))
+    };
+    
+    try {
+        // (MỚI) Dùng sessionStorage để truyền data qua trang khác
+        sessionStorage.setItem("itineraryToCopy", JSON.stringify(dataToCopy));
+        
+        // (SỬA) Xóa alert và đi thẳng
+        window.location.href = "create_itinerary.html";
+    } catch (e) {
+        // Có thể lỗi nếu CSDL quá lớn
+        alert("Lỗi khi sao chép: " + e.message);
     }
 }

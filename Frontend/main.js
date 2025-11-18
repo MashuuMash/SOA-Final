@@ -1,3 +1,6 @@
+// Tệp: SOA-Final/Frontend/main.js
+// (NỘI DUNG THAY THẾ HOÀN TOÀN)
+
 // --- Helper functions (Hàm hỗ trợ) ---
 function formatCurrency(number) {
     if (typeof number !== 'number') number = 0;
@@ -20,7 +23,12 @@ function handleAutoLogout() {
 
 // === BIẾN TOÀN CỤC ===
 let token = null;
-let loggedInUser = null; // (MỚI) Chuẩn hóa
+let loggedInUser = null; 
+// (MỚI) Biến lưu trạng thái tìm kiếm/lọc
+let currentPage = 1;
+let currentQuery = "";
+let currentDuration = null;
+let currentBudget = null;
 
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
@@ -36,48 +44,42 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-        loggedInUser = JSON.parse(userInfoString); // (SỬA)
-        updateNavAvatar(loggedInUser.avatar_url); // (SỬA)
+        loggedInUser = JSON.parse(userInfoString);
+        updateNavAvatar(loggedInUser.avatar_url);
     } catch (e) {
         handleAutoLogout();
         return;
     }
     
-    // (SỬA) Gọi hàm mới với 'role'
     setupAvatarDropdown(loggedInUser.role);
-
-    // Lấy container nội dung chính
-    const mainContent = document.querySelector(".main-content"); 
-
-    // --- 2. LOGIC CHO UC04: Form gợi ý lộ trình (Không đổi) ---
-    const suggestionForm = document.getElementById("suggestion-form"); 
     
-    if (suggestionForm && mainContent) {
-        suggestionForm.addEventListener("submit", (event) => {
-            event.preventDefault(); 
-            handleSuggestItinerary(suggestionForm, mainContent); 
-        });
-    }
-
-    // --- 3. TẢI DANH SÁCH LỘ TRÌNH CÔNG KHAI (UC03) ---
-    const searchForm = document.getElementById("search-form"); 
+    const filterForm = document.getElementById("filter-form");
+    // --- 2. TẢI DỮ LIỆU BAN ĐẦU ---
+    // (SỬA) Tải trang đầu tiên khi mới vào
+    loadPublicItineraries(); // Sẽ tải trang 1, không lọc
+    loadSavedItinerariesWidget();
+    loadCompanionWidget();
+    // --- 3. GẮN SỰ KIỆN CHO FORM (Yêu cầu 1 & 2) ---
     
-    if (searchForm && mainContent) {
-        // 3.1. Tải danh sách ban đầu khi mới vào trang
-        loadPublicItineraries(null, mainContent); 
-        loadSavedItinerariesWidget();
-        loadCompanionWidget();
+    filterForm.addEventListener("submit", (event) => {
+        event.preventDefault(); 
         
-        // 3.2. Gắn sự kiện submit cho thanh tìm kiếm
-        searchForm.addEventListener("submit", (event) => {
-            event.preventDefault();
-            const searchInput = document.getElementById("search-query-input");
-            loadPublicItineraries(searchInput.value, mainContent); // Gọi lại với query
-        });
-    }
+        // (SỬA) Đọc TẤT CẢ các trường
+        const queryValue = document.getElementById("search-query-input").value;
+        const durationValue = document.getElementById("duration").value;
+        const budgetValue = document.getElementById("budget").value;
+        
+        // Cập nhật biến toàn cục
+        currentPage = 1; // Reset về trang 1
+        currentQuery = (queryValue && queryValue.trim() !== "") ? queryValue : null;
+        currentDuration = (durationValue && durationValue !== "") ? parseFloat(durationValue.replace('h', '')) : null;
+        currentBudget = (budgetValue && budgetValue !== "") ? parseFloat(budgetValue) : null;
+        
+        loadPublicItineraries(); // Gọi hàm load với TẤT CẢ bộ lọc
+    });
 });
 
-// === (MỚI) CHUẨN HÓA CÁC HÀM NAV ===
+// === CHUẨN HÓA CÁC HÀM NAV (Giữ nguyên) ===
 function updateNavAvatar(avatarUrl) {
     const avatarImg = document.getElementById("nav-avatar");
     if (avatarImg) {
@@ -95,7 +97,6 @@ function setupAvatarDropdown(role) {
         </a>
     `;
 
-    // LOGIC PHÂN QUYỀN (UC09)
     if (role === 'Contributor' || role === 'Moderator') {
         menuHtml += `
             <a href="add_destination.html" class="dropdown-item">
@@ -111,19 +112,11 @@ function setupAvatarDropdown(role) {
     `;
     dropdownMenu.innerHTML = menuHtml;
     
-    // Gắn sự kiện (phải gắn lại sau khi innerHTML)
     const avatar = document.getElementById("nav-avatar");
-    avatar.addEventListener("click", (e) => {
-        e.stopPropagation();
-        dropdownMenu.classList.toggle("open");
-    });
-    window.addEventListener("click", () => {
-        if (dropdownMenu.classList.contains("open")) {
-            dropdownMenu.classList.remove("open");
-        }
-    });
+    avatar.addEventListener("click", (e) => { e.stopPropagation(); dropdownMenu.classList.toggle("open"); });
+    window.addEventListener("click", () => { if (dropdownMenu.classList.contains("open")) dropdownMenu.classList.remove("open"); });
     document.getElementById("logout-btn").addEventListener("click", () => {
-        localStorage.clear(); // (SỬA) Dùng clear() cho an toàn
+        localStorage.clear(); 
         alert("Đăng xuất thành công!");
         window.location.href = "login.html";
     });
@@ -131,16 +124,25 @@ function setupAvatarDropdown(role) {
 // === KẾT THÚC HÀM NAV ===
 
 
-// === HÀM LOGIC GỌI API (Giữ nguyên) ===
+// === HÀM LOGIC GỌI API (SỬA LẠI) ===
 
-// (MỚI) HÀM 3: Tải và Lọc danh sách Lộ trình (UC03)
-async function loadPublicItineraries(query, container) {
+// (SỬA LẠI) HÀM NÀY SẼ LÀ HÀM CHÍNH ĐỂ TẢI DỮ LIỆU
+async function loadPublicItineraries() {
+    const container = document.querySelector(".main-content");
     container.innerHTML = '<h3><i class="fas fa-spinner fa-spin"></i> Đang tải lộ trình...</h3>';
     
     const formData = new FormData();
-    if (query) {
-        formData.append("query", query);
+    // Gửi đi các giá trị hiện tại
+    if (currentQuery) {
+        formData.append("query", currentQuery);
     }
+    if (currentDuration) {
+        formData.append("duration", currentDuration);
+    }
+    if (currentBudget) {
+        formData.append("budget", currentBudget);
+    }
+    formData.append("page", currentPage);
 
     try {
         const res = await fetch("http://127.0.0.1:8000/bff/get-public-itineraries", {
@@ -150,9 +152,17 @@ async function loadPublicItineraries(query, container) {
         });
 
         if (res.ok) {
-            const itineraries = await res.json();
-            const title = query ? `Kết quả tìm kiếm cho: "${query}"` : "Khám phá lộ trình từ cộng đồng (UC06)";
-            renderItineraryList(itineraries, container, title); // "Vẽ" danh sách
+            const data = await res.json(); // data giờ là { itineraries: [], total_pages: X, ... }
+            let title = "Khám phá lộ trình từ cộng đồng";
+            if (currentQuery) {
+                title = `Kết quả tìm kiếm cho: "${currentQuery}"`;
+            } else if (currentBudget || currentDuration) {
+                title = "Kết quả lọc";
+            }
+            
+            renderItineraryList(data.itineraries, container, title); // "Vẽ" danh sách
+            renderPagination(data.total_pages, data.current_page, container); // (MỚI) "Vẽ" phân trang
+            
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
@@ -164,14 +174,14 @@ async function loadPublicItineraries(query, container) {
     }
 }
 
-// (MỚI) HÀM 4: "Vẽ" DANH SÁCH LỘ TRÌNH (List View)
+// (SỬA LẠI) HÀM "Vẽ" DANH SÁCH LỘ TRÌNH
 function renderItineraryList(itineraries, container, title) {
+    let htmlContent = `<h3>${title}</h3>`;
+
     if (!itineraries || itineraries.length === 0) {
         container.innerHTML = `<h3>${title}</h3><p class="error-msg">Không tìm thấy lộ trình nào.</p>`;
         return;
     }
-
-    let htmlContent = `<h3>${title}</h3>`;
 
    itineraries.forEach(itinerary => {
         const authorUsername = itinerary.author_username || ""; 
@@ -192,96 +202,53 @@ function renderItineraryList(itineraries, container, title) {
                             <strong>${itinerary.author_name}</strong>
                         </a>
                     </span>
-                    </div>
-            </article>
-        `;
-    });
-
-    container.innerHTML = htmlContent;
-}
-
-// (CŨ) HÀM 2: Gợi ý lộ trình (UC04)
-async function handleSuggestItinerary(form, container) {
-    const submitButton = form.querySelector(".cta-button");
-    submitButton.disabled = true;
-    submitButton.textContent = "Đang tìm...";
-    
-    container.innerHTML = '<h3>Kết quả gợi ý cho bạn</h3>';
-
-    const duration = document.getElementById("duration").value;
-    const budget = document.getElementById("budget").value;
-
-    const formData = new FormData();
-    const durationValue = parseFloat(duration.replace('h', ''));
-    
-    formData.append("duration", durationValue);
-    formData.append("budget", parseFloat(budget));
-
-    try {
-        const res = await fetch("http://127.0.0.1:8000/bff/suggest-itinerary", {
-            method: "POST",
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: formData
-        });
-
-        if (res.ok) {
-            const locations = await res.json();
-            renderSuggestedLocations(locations, container, "Lộ trình gợi ý dành cho bạn:");
-        } else if (res.status === 401) {
-            handleAutoLogout();
-        } else {
-            const err = await res.json();
-            throw new Error(err.detail);
-        }
-    } catch (error) {
-        container.innerHTML = `<p class="error-msg">Lỗi: ${error.message || "Không thể lấy gợi ý."}</p>`;
-    } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = "Gợi ý cho tôi!";
-    }
-}
-
-// (CŨ - Đổi tên) HÀM "Vẽ" CHI TIẾT CÁC ĐỊA ĐIỂM (Detail View)
-function renderSuggestedLocations(locations, container, title) {
-    if (!locations || locations.length === 0) {
-        container.innerHTML = `<h3>${title}</h3><p class="error-msg">Không tìm thấy địa điểm nào phù hợp.</p>`;
-        return;
-    }
-
-    let totalCost = 0;
-    let totalDuration = 0;
-    let htmlContent = `<h3>${title}</h3>`;
-
-    locations.forEach(loc => {
-        totalCost += (loc.estimated_cost || 0);
-        totalDuration += (loc.estimated_duration_hours || 0);
-        
-        htmlContent += `
-            <article class="itinerary-card">
-                <h4>(${formatCategory(loc.category)}) ${loc.name}</h4>
-                <p>${loc.description || "Chưa có mô tả."}</p>
-                <div class="card-footer">
-                    <span><i class="fas fa-dollar-sign"></i> ${formatCurrency(loc.estimated_cost || 0)}</span>
-                    <span><i class="fas fa-clock"></i> ${(loc.estimated_duration_hours || 0)} giờ</span>
+                    <span><i class="fas fa-dollar-sign"></i> ${formatCurrency(itinerary.total_budget || 0)}</span>
+                    <span><i class="fas fa-clock"></i> ${(itinerary.total_duration_hours || 0)} giờ</span>
                 </div>
             </article>
         `;
     });
-    
-    htmlContent += `
-        <article class="itinerary-card summary-card">
-            <h4>TỔNG KẾT LỘ TRÌNH</h4>
-            <div class="card-footer">
-                <span><i class="fas fa-dollar-sign"></i> <strong>Tổng chi phí: ${formatCurrency(totalCost)}</strong></span>
-                <span><i class="fas fa-clock"></i> <strong>Tổng thời gian: ${totalDuration.toFixed(1)} giờ</strong></span>
-            </div>
-        </article>
-    `;
 
     container.innerHTML = htmlContent;
 }
 
-// (MỚI) HÀM 5: Tải Widget Lộ trình đã lưu (UC07)
+// (MỚI) HÀM VẼ PHÂN TRANG
+function renderPagination(totalPages, page, container) {
+    if (totalPages <= 1) return; // Không cần nếu chỉ có 1 trang
+
+    let paginationHtml = '<div style="margin-top: 20px; text-align: center;">';
+    
+    paginationHtml += `
+        <button class="cta-button" 
+                onclick="changePage(${page - 1})" 
+                ${page <= 1 ? 'disabled' : ''}>
+            &laquo; Trước
+        </button>
+    `;
+    paginationHtml += `
+        <span style="margin: 0 15px;">
+            Trang <strong>${page}</strong> / <strong>${totalPages}</strong>
+        </span>
+    `;
+    paginationHtml += `
+        <button class="cta-button" 
+                onclick="changePage(${page + 1})" 
+                ${page >= totalPages ? 'disabled' : ''}>
+            Tiếp &raquo;
+        </button>
+    `;
+    
+    paginationHtml += '</div>';
+    container.innerHTML += paginationHtml; // Thêm vào sau danh sách
+}
+
+// (MỚI) Hàm đổi trang
+function changePage(page) {
+    currentPage = page;
+    loadPublicItineraries(); // Tải lại dữ liệu với trang mới
+}
+
+// --- CÁC HÀM WIDGET (Giữ nguyên, không thay đổi) ---
 async function loadSavedItinerariesWidget() {
     const container = document.getElementById("saved-itineraries-widget-list");
     if (!container) return; 
@@ -315,7 +282,6 @@ async function loadSavedItinerariesWidget() {
     }
 }
 
-// (MỚI) HÀM 6: Tải Widget Tìm bạn đồng hành (UC08)
 async function loadCompanionWidget() {
     const container = document.getElementById("companion-widget-list");
     if (!container) return; 

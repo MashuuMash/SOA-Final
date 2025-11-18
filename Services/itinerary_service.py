@@ -22,6 +22,9 @@ class GenderFilter(str, Enum):
 class LocationInItinerary(BaseModel):
     location_id: int
     order_index: int
+    custom_cost: Optional[float] = None       
+    custom_duration_hours: Optional[float] = None 
+    custom_category: Optional[str] = None
 
 class CreateItineraryRequest(BaseModel):
     user_id: int 
@@ -245,17 +248,38 @@ def create_itinerary(request: CreateItineraryRequest):
         
         if request.locations:
             query_locations = """
-                INSERT INTO itinerary_locations (itinerary_id, location_id, order_index)
-                VALUES (%s, %s, %s)
-            """ 
+            INSERT INTO itinerary_locations (itinerary_id, location_id, order_index, 
+                                             custom_cost, custom_duration_hours, custom_category)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """
             locations_data = [
-                (new_itinerary_id, loc.location_id, loc.order_index) 
-                for loc in request.locations
+            (new_itinerary_id, loc.location_id, loc.order_index, 
+             loc.custom_cost, loc.custom_duration_hours, loc.custom_category) 
+            for loc in request.locations
             ]
             cursor.executemany(query_locations, locations_data)
         
-        conn.commit()
-        print(f"ItineraryService: Đã tạo thành công lộ trình ID: {new_itinerary_id}")
+        total_cost = 0
+        total_duration = 0
+        
+        # Lấy dữ liệu từ request (đã được Pydantic parse)
+        for loc in request.locations:
+            # Dùng giá trị custom mà user đã nhập
+            if loc.custom_cost is not None:
+                total_cost += loc.custom_cost
+            if loc.custom_duration_hours is not None:
+                total_duration += loc.custom_duration_hours
+        
+        # Cập nhật lại bảng 'itineraries' với tổng số vừa tính
+        query_update_totals = """
+            UPDATE itineraries
+            SET total_budget = %s, total_duration_hours = %s
+            WHERE id = %s
+        """
+        cursor.execute(query_update_totals, (total_cost, total_duration, new_itinerary_id))
+
+        conn.commit() # (Dòng 235)
+        print(f"ItineraryService: Đã tạo thành công lộ trình ID: {new_itinerary_id} và cập nhật tổng chi phí/thời gian.")
         return {"status": "success", "itinerary_id": new_itinerary_id}
     except mysql.connector.Error as err:
         conn.rollback() 
@@ -267,30 +291,100 @@ def create_itinerary(request: CreateItineraryRequest):
 
 # --- ENDPOINT 3: Get Public Itineraries ---
 @itinerary_app.post("/itinerary/get-public")
-def get_public_itineraries(query: Optional[str] = Form(None)):
-    print(f"ItineraryService (8004): Nhận yêu cầu lấy lộ trình công khai, query={query}")
+def get_public_itineraries(
+    # (SỬA) Thêm các tham số mới cho Req 1 & 2
+    query: Optional[str] = Form(None),
+    duration: Optional[float] = Form(None),
+    budget: Optional[float] = Form(None),
+    page: int = Form(1) # Tham số cho phân trang
+):
+    print(f"ItineraryService (8004): Lấy lộ trình, query={query}, duration={duration}, budget={budget}, page={page}")
     conn = get_db_connection()
     if conn is None:
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
     cursor = conn.cursor(dictionary=True)
+    
+    # (MỚI) Logic phân trang (Yêu cầu 2)
+    limit = 5 # Trả về 5 mục mỗi trang
+    offset = (page - 1) * limit
+    
     try:
+        # (SỬA) Query phức tạp hơn
         base_query = """
-            SELECT 
-                i.id, i.name, i.description, i.total_budget, i.total_duration_hours,
+            SELECT DISTINCT
+                i.id, i.name, i.description, 
+                i.total_budget, i.total_duration_hours,
                 u.fullname AS author_name,
                 u.username AS author_username
             FROM itineraries i
             JOIN users u ON i.user_id = u.id
-            WHERE i.is_public = 1
         """ 
         params = []
+        where_clauses = []
+
+        # (MỚI - Yêu cầu 1) Tìm theo tên lộ trình HOẶC tên địa điểm
         if query:
-            base_query += " AND i.name LIKE %s"
+            # Thêm JOIN
+            base_query += """
+                LEFT JOIN itinerary_locations il ON i.id = il.itinerary_id
+                LEFT JOIN locations loc ON il.location_id = loc.id
+            """
+            # Thêm WHERE
+            where_clauses.append("(i.name LIKE %s OR loc.name LIKE %s)")
             params.append(f"%{query}%")
-        base_query += " ORDER BY i.created_at DESC LIMIT 20"
-        cursor.execute(base_query, params)
+            params.append(f"%{query}%")
+
+        # (MỚI - Yêu cầu 2) Lọc theo Budget/Duration
+        # Giả sử bảng 'itineraries' của bạn có cột total_budget và total_duration_hours
+        # Nếu không, bạn cần tính toán chúng (sẽ phức tạp hơn)
+        if duration is not None:
+            # (SỬA) Dùng COALESCE để coi NULL là 0
+            where_clauses.append("COALESCE(i.total_duration_hours, 0) <= %s")
+            params.append(duration)
+        if budget is not None:
+            # (SỬA) Dùng COALESCE để coi NULL là 0
+            where_clauses.append("COALESCE(i.total_budget, 0) <= %s")
+            params.append(budget)
+
+        # Luôn là public
+        where_clauses.append("i.is_public = 1")
+        
+        if where_clauses:
+            base_query += " WHERE " + " AND ".join(where_clauses)
+
+        # (MỚI) Thêm LIMIT và OFFSET
+        base_query += " ORDER BY i.created_at DESC LIMIT %s OFFSET %s"
+        params.extend([limit, offset])
+
+        cursor.execute(base_query, tuple(params))
         itineraries = cursor.fetchall()
-        return JSONResponse(content=json.loads(json.dumps(itineraries, default=json_converter)))
+        
+        # (MỚI) Lấy tổng số trang để làm pagination
+        count_query = "SELECT COUNT(DISTINCT i.id) as total FROM itineraries i "
+        count_params = []
+        
+        # Thêm JOIN/WHERE nếu có
+        if query:
+            count_query += """
+                LEFT JOIN itinerary_locations il ON i.id = il.itinerary_id
+                LEFT JOIN locations loc ON il.location_id = loc.id
+            """
+        if where_clauses:
+             count_query += " WHERE " + " AND ".join(where_clauses)
+             count_params = params[:-2] # Lấy lại params, bỏ 2 cái cuối (LIMIT, OFFSET)
+             
+        cursor.execute(count_query, tuple(count_params))
+             
+        total_items = cursor.fetchone()['total']
+        total_pages = (total_items + limit - 1) // limit # Phép chia làm tròn lên
+
+        # Trả về đối tượng JSON mới
+        return JSONResponse(content={
+            "itineraries": json.loads(json.dumps(itineraries, default=json_converter)),
+            "total_pages": total_pages,
+            "current_page": page
+        })
+        
     except mysql.connector.Error as err:
         print(f"Lỗi truy vấn: {err}")
         raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
@@ -317,7 +411,7 @@ def find_location_db(
         
         # Logic query CSDL (lấy từ hàm find_location cũ)
         query_db = """
-            SELECT id, name, description, latitude, longitude, 
+            SELECT id, name, description, image_url, latitude, longitude, 
                    estimated_cost, estimated_duration_hours, category
             FROM locations
             WHERE name LIKE %s AND status = 'active'

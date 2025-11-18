@@ -75,6 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     setupAvatarDropdown(loggedInUser.role);
 
+    checkAndLoadCopiedItinerary();
     // (MỚI) Listener cho nút "Tìm" (Tìm trong CSDL)
     document.getElementById("search-db-form").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -146,29 +147,28 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const cost = parseFloat(document.getElementById("edit-cost").value) || 0;
-        const duration = parseFloat(document.getElementById("edit-duration").value) || 1;
+        const newCategory = document.getElementById("edit-category").value;
+        const newCost = parseFloat(document.getElementById("edit-cost").value) || 0;
+        const newDuration = parseFloat(document.getElementById("edit-duration").value) || 1;
 
-        if (cost < 0 || duration <= 0) {
-            document.getElementById("edit-item-msg").textContent = "Vui lòng nhập số hợp lệ!";
+        if (newCost < 0 || newDuration <= 0) {
+            document.getElementById("edit-item-msg").textContent = "Vui lòng nhập số hợp lệ (chi phí >= 0, thời gian > 0)!";
             return;
         }
 
         // CẬP NHẬT DỮ LIỆU
-        timelineLocations[index].custom_cost = cost;
-        timelineLocations[index].custom_duration_hours = duration;
+        timelineLocations[index].custom_category = newCategory; // (MỚI) Thêm dòng này
+        timelineLocations[index].custom_cost = newCost;
+        timelineLocations[index].custom_duration_hours = newDuration;
 
         // VẼ LẠI + THÔNG BÁO
         renderTimeline();
-        document.getElementById("edit-item-msg").innerHTML = "<span style='color:green'>Đã lưu thành công!</span>";
-
-        // TỰ ĐỘNG ĐÓNG SAU 800ms
+        document.getElementById("edit-item-msg").innerHTML = "<span style='color:green'>Đã lưu!</span>";
         setTimeout(() => {
             editItemModal.style.display = "none";
             document.getElementById("edit-item-msg").textContent = "";
         }, 800);
     });
-
 });
 
 // === (SỬA) CÁC HÀM NAV (Giữ nguyên) ===
@@ -266,6 +266,7 @@ function renderSearchResults(locations, source) {
             ? "Không tìm thấy kết quả nào trong CSDL."
             : "Không tìm thấy kết quả nào từ Map4D.";
         container.innerHTML = `<p class="placeholder">${msg}</p>`;
+        updateMapMarkers([], false);
         return;
     }
 
@@ -311,26 +312,35 @@ function renderSearchResults(locations, source) {
             openDetailsModal(locData);
         });
     });
+
+    updateMapMarkers(locations, true);
 }
 
 // (MỚI) Hàm mở modal (cho Yêu cầu 4)
 function openDetailsModal(location) {
     const detailsModal = document.getElementById("details-modal");
+
+    // (SỬA) Hiển thị description từ CSDL, nếu không có thì báo
     document.getElementById("modal-location-name").textContent = location.name;
     document.getElementById("modal-location-desc").textContent = location.description || "Không có mô tả chi tiết.";
 
     const imgEl = document.getElementById("modal-location-image");
-    if (location.image_url) { // (Sẽ dùng trong tương lai nếu bạn thêm cột image_url)
+
+    // (SỬA) Xử lý logic hiển thị ảnh
+    if (location.image_url) {
+        // Nếu có URL ảnh, hiển thị nó
         imgEl.src = location.image_url;
         imgEl.style.display = "block";
     } else {
+        // Nếu không có (NULL), ẩn thẻ <img> đi
+        imgEl.src = ""; // Xóa src cũ
         imgEl.style.display = "none";
     }
 
     detailsModal.style.display = "block";
 }
 
-// === (SỬA) HÀM UPDATE BẢN ĐỒ VỚI MARKER CỦA MAP4D ===
+
 async function updateMapMarkers(locations, fitBounds = false) {
     if (!map) return;
 
@@ -338,34 +348,34 @@ async function updateMapMarkers(locations, fitBounds = false) {
     mapMarkers.forEach(marker => marker.setMap(null));
     mapMarkers = [];
 
-    if (locations.length === 0) return;
+    // (MỚI) Lọc ra các địa điểm "lỗi" (có tọa độ null hoặc không phải là số)
+    const validLocations = locations.filter(loc => 
+        loc.latitude != null && loc.longitude != null &&
+        !isNaN(loc.latitude) && !isNaN(loc.longitude)
+    );
 
-    // (SỬA) Map4D bounds là một mảng các tọa độ [lat, lng]
+    if (validLocations.length === 0) return; // Không có gì để vẽ
+
     let bounds = [];
 
-    locations.forEach(loc => {
-        // Map4D dùng {lat, lng} giống Google
+    // (SỬA) Dùng validLocations thay vì locations
+    validLocations.forEach(loc => {
         const position = { lat: parseFloat(loc.latitude), lng: parseFloat(loc.longitude) };
 
-        // (SỬA) Tạo một map4d.Marker
+        // (Đã lọc ở trên)
         const marker = new map4d.Marker({
             position: position,
             map: map,
             title: loc.name
-            // Bạn có thể tùy chỉnh icon ở đây nếu muốn
-            // icon: new map4d.Icon(32, 32, "link_den_icon.png") 
         });
 
         mapMarkers.push(marker);
-        bounds.push(position); // Thêm vị trí vào mảng bounds
+        bounds.push(position);
     });
 
-    if (fitBounds && locations.length > 0) {
-        // (SỬA) Gọi hàm fitBounds của Map4D
-        // Tham số thứ 2 là padding (top, right, bottom, left)
+    if (fitBounds && bounds.length > 0) {
         map.fitBounds(bounds, { top: 20, right: 20, bottom: 20, left: 20 });
-
-        if (locations.length === 1) {
+        if (bounds.length === 1) {
             map.setZoom(15);
         }
     }
@@ -375,6 +385,7 @@ async function updateMapMarkers(locations, fitBounds = false) {
 function addLocationToTimeline(location) {
     location.custom_cost = location.estimated_cost;
     location.custom_duration_hours = location.estimated_duration_hours;
+    location.custom_category = location.category;
 
     timelineLocations.push(location);
     renderTimeline();
@@ -392,7 +403,7 @@ function renderTimeline() {
             // (GIỮ NGUYÊN) Luôn dùng giá trị custom
             const cost = loc.custom_cost;
             const duration = loc.custom_duration_hours;
-
+            const category = loc.custom_category;
             const itemHtml = `
                 <div class="location-item" data-location-id="${loc.id}">
                     
@@ -404,11 +415,11 @@ function renderTimeline() {
                     
                     <div style="flex: 1;">
                         <p class="location-name">(${index + 1}) ${loc.name}</p>
-                        <p class="location-category">${formatCurrency(cost)} - ${duration} giờ</p>
+                        <p class="location-category">(${formatCategory(category)}) - ${formatCurrency(cost)} - ${duration} giờ</p>
                     </div>
                     
                     <div class="action-btn-group" style="margin-left: auto; display: flex; gap: 5px;">
-                        <button class="cta-button edit-btn" data-index="${index}" style="background-color: #6c757d; padding: 5px 10px; font-size: 0.9rem;">Sửa</button>
+                        <button class="cta-button edit-btn" data-index="${index}" style="background-color: #ffc107; padding: 5px 10px; font-size: 0.9rem;">Sửa</button>
                     </div>
                 </div>
             `;
@@ -447,17 +458,11 @@ function openEditItemModal(index) {
     const loc = timelineLocations[index];
     if (!loc) return;
 
-    // Điền dữ liệu hiện tại của item vào form
+    document.getElementById("edit-category").value = loc.custom_category; // (MỚI) Thêm dòng này
     document.getElementById("edit-cost").value = loc.custom_cost;
     document.getElementById("edit-duration").value = loc.custom_duration_hours;
-
-    // Lưu lại index để biết đang sửa item nào
     document.getElementById("edit-item-index").value = index;
-
-    // Xóa thông báo lỗi cũ (nếu có)
     document.getElementById("edit-item-msg").textContent = "";
-
-    // Hiển thị modal
     document.getElementById("edit-item-modal").style.display = "block";
 }
 
@@ -485,9 +490,9 @@ async function handleSaveItinerary() {
         locations: timelineLocations.map((loc, index) => ({
             location_id: loc.id,
             order_index: index,
-            // (MỚI) Gửi đi dữ liệu custom
             custom_cost: loc.custom_cost,
-            custom_duration_hours: loc.custom_duration_hours
+            custom_duration_hours: loc.custom_duration_hours,
+            custom_category: loc.custom_category // (MỚI) Thêm dòng này
         }))
     };
 
@@ -520,5 +525,31 @@ async function handleSaveItinerary() {
         msgElement.style.color = "red";
         msgElement.textContent = `Lỗi: ${error.message}`;
         document.getElementById("save-itinerary-btn").disabled = false;
+    }
+}
+
+function checkAndLoadCopiedItinerary() {
+    const dataString = sessionStorage.getItem("itineraryToCopy");
+    if (!dataString) return; // Không có gì để copy
+
+    try {
+        const data = JSON.parse(dataString);
+        
+        // 1. Điền thông tin
+        document.getElementById("itinerary-name").value = data.name;
+        document.getElementById("itinerary-description").value = data.description;
+        
+        // 2. Điền timeline (data đã có sẵn các trường custom)
+        timelineLocations = data.locations;
+
+        // 3. Vẽ lại
+        renderTimeline();
+        
+        // 4. Xóa khỏi session để không bị lặp lại
+        sessionStorage.removeItem("itineraryToCopy");
+
+    } catch (e) {
+        console.error("Lỗi parse data copy:", e);
+        sessionStorage.removeItem("itineraryToCopy"); // Dọn dẹp nếu lỗi
     }
 }
