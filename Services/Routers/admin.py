@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends
 import requests
 from Services.dependencies import get_moderator_user
 from Services.models import (
-    ReviewLocationPayload, ReviewCommentPayload, ReviewGroupReportPayload,
+    ReviewLocationPayload, ReviewReviewPayload, ReviewGroupReportPayload,
     ReviewLocationReportPayload, ReviewEditSuggestionPayload, UpdateRolePayload
 )
 
@@ -61,7 +61,7 @@ def bff_get_pending_comment_reports(current_user: dict = Depends(get_moderator_u
 
 @router.post("/review-comment")
 def bff_review_comment(
-    payload: ReviewCommentPayload,
+    payload: ReviewReviewPayload,
     current_user: dict = Depends(get_moderator_user)
 ):
     print(f"Gateway: Admin '{current_user['username']}' đang xử lý báo cáo: {payload.report_id}")

@@ -3,7 +3,7 @@ function handleAutoLogout() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user_info");
     alert("Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.");
-    window.location.href = "login.html"; 
+    window.location.href = "login.html";
 }
 
 // === BIẾN TOÀN CỤC ===
@@ -13,7 +13,7 @@ let viewedUsername = null;
 
 // === HÀM CHÍNH KHI TẢI TRANG ===
 document.addEventListener("DOMContentLoaded", () => {
-    
+
     token = localStorage.getItem("access_token");
     const userInfoString = localStorage.getItem("user_info");
 
@@ -49,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // 5. Tải dữ liệu
-    loadViewProfile(viewedUsername); 
+    loadViewProfile(viewedUsername);
     loadCreatedItineraries(viewedUsername, isViewingSelf);
 });
 
@@ -86,7 +86,7 @@ function setupAvatarDropdown(role) {
         </button>
     `;
     dropdownMenu.innerHTML = menuHtml;
-    
+
     // Gắn sự kiện (phải gắn lại sau khi innerHTML)
     const avatar = document.getElementById("nav-avatar");
     avatar.addEventListener("click", (e) => {
@@ -99,7 +99,7 @@ function setupAvatarDropdown(role) {
         }
     });
     document.getElementById("logout-btn").addEventListener("click", () => {
-        localStorage.clear(); 
+        localStorage.clear();
         alert("Đăng xuất thành công!");
         window.location.href = "login.html";
     });
@@ -119,6 +119,22 @@ async function loadViewProfile(username) {
         if (res.ok) {
             const profile = await res.json();
             renderProfile(profile);
+
+            // (SỬA ĐỔI) Logic kiểm tra và gắn sự kiện cho nút Báo cáo
+            const isViewingSelf = (loggedInUser.username === profile.username);
+            const reportBtn = document.getElementById("report-user-btn");
+
+            // Lấy ID của người bị xem (đã có sẵn trong response từ Auth Service)
+            const reportedUserId = profile.id;
+
+            if (!isViewingSelf) {
+                // Nếu đang xem profile người khác -> Hiển thị nút Báo cáo
+                reportBtn.style.display = "inline";
+                // Gắn sự kiện để gọi hàm handleReportUser
+                reportBtn.onclick = () => handleReportUser(reportedUserId);
+            } else {
+                reportBtn.style.display = "none";
+            }
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
@@ -133,25 +149,25 @@ async function loadViewProfile(username) {
 function renderProfile(profile) {
     document.getElementById("profile-fullname").textContent = profile.fullname;
     document.getElementById("profile-username").textContent = `(@${profile.username})`;
-    
+
     if (profile.avatar_url) {
         document.getElementById("profile-avatar").style.backgroundImage = `url('${profile.avatar_url}')`;
     }
-    
+
     if (profile.about_me) {
         document.getElementById("profile-about-me").textContent = profile.about_me;
     }
 
     const contactList = document.getElementById("contact-list");
     let contactHtml = "";
-    
+
     if (profile.email) {
         contactHtml += `<li><i class="fas fa-envelope"></i> ${profile.email}</li>`;
     }
     if (profile.phone) {
         contactHtml += `<li><i class="fas fa-phone"></i> ${profile.phone}</li>`;
     }
-    
+
     if (contactHtml === "") {
         contactList.innerHTML = `<li class="placeholder">Không có thông tin liên hệ công khai.</li>`;
     } else {
@@ -168,7 +184,7 @@ async function loadCreatedItineraries(username, isViewingSelf) {
             method: "GET",
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        
+
         if (res.ok) {
             const itineraries = await res.json();
             renderItineraryList(itineraries, container, isViewingSelf);
@@ -177,7 +193,7 @@ async function loadCreatedItineraries(username, isViewingSelf) {
         } else {
             throw new Error((await res.json()).detail);
         }
-        
+
     } catch (error) {
         container.innerHTML = `<p class="error-msg">Lỗi tải lộ trình đã tạo: ${error.message}</p>`;
     }
@@ -188,15 +204,15 @@ function renderItineraryList(itineraries, container, isViewingSelf) {
     if (itineraries.length === 0) {
         container.innerHTML = "<p>Người dùng này chưa tạo lộ trình nào.</p>";
         if (isViewingSelf) {
-             container.innerHTML = "<p>Bạn chưa tạo lộ trình nào. Hãy qua trang 'Tạo lộ trình'!</p>";
+            container.innerHTML = "<p>Bạn chưa tạo lộ trình nào. Hãy qua trang 'Tạo lộ trình'!</p>";
         }
         return;
     }
-    
+
     container.innerHTML = "";
     itineraries.forEach(itinerary => {
-        let visibilityIcon = itinerary.is_public 
-            ? '<i class="fas fa-globe-asia" title="Công khai"></i>' 
+        let visibilityIcon = itinerary.is_public
+            ? '<i class="fas fa-globe-asia" title="Công khai"></i>'
             : '<i class="fas fa-lock" title="Riêng tư"></i>';
 
         container.innerHTML += `
@@ -216,4 +232,44 @@ function renderItineraryList(itineraries, container, isViewingSelf) {
             </article>
         `;
     });
+}
+
+async function handleReportUser(reportedUserId) {
+    const reason = prompt(`Vui lòng nhập lý do báo cáo người dùng @${viewedUsername}:`);
+    if (!reason || reason.length < 5) {
+        alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+    }
+
+    try {
+        const payload = {
+            report_type: 'user',
+            reported_user_id: reportedUserId,
+            reason: reason,
+            // Các trường khác nên được gửi là null để Backend không bị lỗi validation
+            group_id: null,
+            location_id: null,
+            itinerary_id: null,
+            reported_review_id: null // SỬA: Đảm bảo tên trường này khớp với Model Pydantic
+        };
+
+        const res = await fetch("http://127.0.0.1:8000/bff/reports/create", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert(`Đã gửi báo cáo người dùng @${viewedUsername}. Cảm ơn bạn!`);
+        } else if (res.status === 401) {
+            handleAutoLogout();
+        } else {
+            throw new Error((await res.json()).detail);
+        }
+    } catch (error) {
+        alert(`Lỗi khi gửi báo cáo: ${error.message}`);
+    }
 }

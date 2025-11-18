@@ -8,141 +8,6 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
-    <style>
-        .detail-container {
-            display: flex;
-            gap: 30px;
-            max-width: 1400px;
-            margin: 20px auto;
-            padding: 0 40px;
-        }
-
-        .detail-timeline {
-            flex: 3;
-        }
-
-        .detail-sidebar {
-            flex: 2;
-        }
-
-        #timeline-locations {
-            background-color: #f8f9fa;
-            border: 1px solid #e0e0e0;
-            border-radius: 8px;
-            padding: 20px;
-        }
-
-        .location-item {
-            display: flex;
-            align-items: center;
-            padding: 10px;
-            background-color: #fff;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            margin-bottom: 10px;
-        }
-
-        .location-item-order {
-            font-size: 1.5rem;
-            font-weight: bold;
-            color: #007bff;
-            margin-right: 15px;
-            width: 30px;
-            text-align: center;
-        }
-
-        .location-item p {
-            margin: 0;
-        }
-
-        .location-item .location-name {
-            font-weight: bold;
-        }
-
-        .location-item .location-category {
-            font-size: 0.9rem;
-            color: #555;
-        }
-
-        .info-box,
-        .comments-box {
-            background-color: #f8f9fa;
-            border: 1px solid #e0e0e0;
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-
-        .info-box h2 {
-            margin-top: 0;
-        }
-
-        .info-author {
-            font-style: italic;
-            color: #555;
-        }
-
-        .save-button {
-            background-color: #28a745;
-            color: white;
-            font-size: 1.1rem;
-            width: 100%;
-            padding: 12px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        .save-button.saved {
-            background-color: #6c757d;
-        }
-
-        .comment {
-            border-bottom: 1px solid #ddd;
-            padding: 10px 0;
-        }
-
-        .comment:last-child {
-            border-bottom: none;
-        }
-
-        .comment-author {
-            font-weight: bold;
-            color: #0056b3;
-        }
-
-        .comment-date {
-            font-size: 0.8rem;
-            color: #888;
-        }
-
-        .comment-body {
-            margin-top: 5px;
-        }
-
-        #comment-form textarea {
-            width: 100%;
-            min-height: 80px;
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            box-sizing: border-box;
-            margin-bottom: 10px;
-        }
-
-        #comment-form button {
-            background-color: #007bff;
-            color: white;
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        #detail-msg {
-            margin-top: 15px;
-        }
-    </style>
 </head>
 
 <body>
@@ -152,34 +17,52 @@
             <ul class="nav-links">
                 <li><a href="index.html">Trang chủ</a></li>
                 <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
-                <li><a href="#">Tìm bạn đồng hành</a></li>
+                <li><a href="groups.html">Tìm bạn đồng hành</a></li>
             </ul>
         </div>
         <div class="nav-right">
             <div class="user-menu" id="user-menu-container">
                 <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
-
-                <div class="nav-dropdown" id="nav-dropdown-menu">
-                    <a href="profile.html" class="dropdown-item">
-                        <i class="fas fa-user"></i> Trang cá nhân
-                    </a>
-                    <button id="logout-btn" class="dropdown-item">
-                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
-                    </button>
-                </div>
+                <div class="nav-dropdown" id="nav-dropdown-menu"></div>
             </div>
         </div>
     </nav>
 
-    <div class="detail-container">
+    <div class="gallery-wrapper">
+        <div class="itinerary-gallery" id="itinerary-gallery" style="display: none;">
+            <div class="gallery-main">
+                <img id="gallery-main-img" src="" alt="Main Image">
+            </div>
+            <div class="gallery-grid" id="gallery-grid">
+            </div>
+        </div>
+    </div>
 
+    <div class="detail-container">
         <div class="detail-timeline">
             <div id="timeline-locations">
             </div>
+            <div class="reviews-section-wrapper" style="margin-top: 30px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3 style="margin: 0;"><i class="fas fa-star"></i> Đánh giá từ cộng đồng (<span id="review-count">0</span>)</h3>
+                    
+                    <div class="review-pagination-controls" id="review-pagination-controls" style="display: none;">
+                        <button class="nav-btn cta-button" onclick="changeReviewPage(-1)" id="btn-prev-review" disabled>
+                            <i class="fas fa-chevron-left"></i> Trước
+                        </button>
+                        <span id="review-page-indicator" style="margin: 0 10px; font-weight: bold; color: #555;">1/1</span>
+                        <button class="nav-btn cta-button" onclick="changeReviewPage(1)" id="btn-next-review">
+                            Tiếp <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="reviews-grid-container" id="reviews-list">
+                    <p style="color:#777; width: 100%;">Đang tải đánh giá...</p>
+                </div>
+            </div>
         </div>
-
         <div class="detail-sidebar">
-
             <div class="info-box">
                 <h2 id="itinerary-name">Đang tải...</h2>
                 <p class="info-author" id="itinerary-author"></p>
@@ -193,11 +76,11 @@
                     <i class="fas fa-copy"></i> Tùy chỉnh (Sao chép)
                 </button>
             </div>
-
+            
             <div class="comments-box">
                 <h4>Đánh giá & Nhận xét (<span id="review-count">0</span>)</h4>
 
-                <form id="review-form">
+                <form id="review-form" enctype="multipart/form-data">
                     <div class="form-group">
                         <label>Đánh giá của bạn:</label>
                         <div class="star-rating">
@@ -216,17 +99,39 @@
 
                     <textarea id="review-content" placeholder="Chia sẻ cảm nghĩ của bạn về lộ trình này..."
                         required></textarea>
+
+                    <div class="form-group">
+                        <label for="review-images" class="upload-btn">
+                            <i class="fas fa-camera"></i> Thêm ảnh thực tế
+                        </label>
+                        <input type="file" id="review-images" name="images" multiple accept="image/*"
+                            style="display:none;">
+                        <div id="image-preview-container"></div>
+                    </div>
+
                     <button type="submit" class="cta-button">Gửi Đánh giá</button>
                     <p id="detail-msg"></p>
                 </form>
+            </div>
+        </div>
+    </div>
 
-                <hr>
-
-                <div id="reviews-list">
+    <div id="review-detail-modal" class="modal">
+        <div class="modal-content review-modal-content">
+            <span class="close-btn" id="close-review-modal">&times;</span>
+            <div class="review-modal-header">
+                <img id="modal-author-avatar" src="" class="modal-avatar">
+                <div>
+                    <h3 id="modal-author-name" style="margin:0;">User Name</h3>
+                    <div id="modal-rating-stars"></div>
+                </div>
+            </div>
+            <div class="review-modal-body">
+                <p id="modal-review-content" class="review-text-full"></p>
+                <div id="modal-review-images" class="review-images-grid">
                 </div>
             </div>
         </div>
-
     </div>
 
     <script src="itinerary_detail.js"></script>

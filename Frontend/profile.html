@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Trang cá nhân - Pocket Trip</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    
+
     <style>
         /* CSS CỤC BỘ CHO TRANG PROFILE MỚI */
         .profile-view-container {
@@ -16,35 +17,41 @@
             margin: 20px auto;
             padding: 0 40px;
         }
+
         .profile-view-left {
             flex: 1;
             max-width: 300px;
         }
+
         .profile-view-right {
             flex: 3;
         }
+
         .profile-view-avatar {
             width: 100%;
-            padding-top: 100%; /* Tạo tỷ lệ 1:1 */
+            padding-top: 100%;
+            /* Tạo tỷ lệ 1:1 */
             border-radius: 50%;
             background-size: cover;
             background-position: center;
             background-color: #eee;
             border: 5px solid #fff;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
             margin-bottom: 20px;
         }
+
         .profile-view-header {
             display: flex;
             gap: 20px;
             align-items: center;
             margin-bottom: 20px;
         }
+
         .profile-view-header h2 {
             margin: 0;
             border: none;
         }
-        
+
         .profile-view-box {
             background-color: #f8f9fa;
             border: 1px solid #e0e0e0;
@@ -52,17 +59,19 @@
             padding: 20px;
             margin-bottom: 20px;
         }
+
         .profile-view-box h3 {
             margin-top: 0;
             border-bottom: 2px solid #007bff;
             padding-bottom: 5px;
         }
-        
+
         .contact-list {
             list-style: none;
             padding: 0;
             margin: 0;
         }
+
         .contact-list li {
             display: flex;
             align-items: center;
@@ -70,17 +79,21 @@
             margin-bottom: 10px;
             font-size: 0.95rem;
         }
+
         .contact-list li .fas {
             color: #007bff;
             width: 20px;
             text-align: center;
         }
+
         .profile-view-edit-btn {
-            display: none; /* Ẩn mặc định */
+            display: none;
+            /* Ẩn mặc định */
             width: 100%;
         }
     </style>
 </head>
+
 <body>
     <nav class="main-nav">
         <div class="nav-left">
@@ -109,12 +122,13 @@
     <div class="main-container">
         <div class="profile-view-container">
             <div class="profile-view-left">
-                <div id="profile-avatar" class="profile-view-avatar" style="background-image: url('images/default-avatar.png');"></div>
-                
+                <div id="profile-avatar" class="profile-view-avatar"
+                    style="background-image: url('images/default-avatar.png');"></div>
+
                 <a href="edit_profile.html" id="edit-profile-btn" class="cta-button profile-view-edit-btn">
                     <i class="fas fa-edit"></i> Chỉnh sửa hồ sơ
                 </a>
-                
+
                 <div class="profile-view-box">
                     <h3>Liên hệ</h3>
                     <ul class="contact-list" id="contact-list">
@@ -122,18 +136,22 @@
                     </ul>
                 </div>
             </div>
-            
+
             <div class="profile-view-right">
                 <div class="profile-view-header">
                     <h2 id="profile-fullname">Đang tải...</h2>
                     <span id="profile-username" class="text-muted">(@username)</span>
+                    <a href="#" id="report-user-btn" class="comment-report-btn"
+                        style="display: none; margin-left: 20px; color: #dc3545;" title="Báo cáo người dùng này">
+                        <i class="fas fa-flag"></i> Báo cáo
+                    </a>
                 </div>
-                
+
                 <div class="profile-view-box">
                     <h3>Giới thiệu</h3>
                     <p id="profile-about-me">Chưa có giới thiệu.</p>
                 </div>
-                
+
                 <div class="itineraries-list">
                     <h3>Các lộ trình đã tạo</h3>
                     <div id="created-itineraries-list">
@@ -146,4 +164,5 @@
 
     <script src="profile.js"></script>
 </body>
+
 </html>

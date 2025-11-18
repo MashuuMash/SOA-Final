@@ -331,23 +331,50 @@ def bff_save_favorite(
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
 @gateway.post("/bff/post-review") # Đổi tên endpoint
-def bff_post_review(
-    payload: PostReviewPayload,
+async def bff_post_review(
+    request: Request,
     current_user: dict = Depends(get_current_user)
 ):
-    json_payload = {
-        "user_id": current_user['id'], 
-        "itinerary_id": payload.itinerary_id, 
-        "content": payload.content,
-        "rating": payload.rating # (MỚI)
+    form = await request.form()
+    
+    # Chuẩn bị data gửi đi
+    # Lưu ý: requests của Python gửi files hơi khác một chút
+    files = []
+    data = {
+        "user_id": current_user['id'],
+        "itinerary_id": form.get("itinerary_id"),
+        "content": form.get("content"),
+        "rating": form.get("rating")
     }
+    
+    # Lấy danh sách file từ form
+    uploaded_files = form.getlist("images")
+    
+    # Chuyển đổi để gửi qua requests
+    files_to_send = []
+    for file in uploaded_files:
+        if file.filename:
+            # (Tên field, (Tên file, Content, Content-Type))
+            files_to_send.append(
+                ("images", (file.filename, await file.read(), file.content_type))
+            )
     try:
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/post-review", json=json_payload)
+        res = requests.post(
+            f"{ITINERARY_SERVICE}/itinerary/post-review", 
+            data=data, 
+            files=files_to_send
+        )
         if res.status_code != 200:
-            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+             # Trả về lỗi từ service
+             try:
+                 detail = res.json().get("detail")
+             except:
+                 detail = f"Error {res.status_code}"
+             raise HTTPException(status_code=res.status_code, detail=detail)
+             
         return res.json()
     except requests.ConnectionError:
-        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+        raise HTTPException(status_code=503, detail="Itinerary service không hoạt động.")
 
 # --- Các API Profile ---
 @gateway.get("/bff/profile")

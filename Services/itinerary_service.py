@@ -11,6 +11,11 @@ import random
 import math
 import requests
 from datetime import datetime
+from fastapi.staticfiles import StaticFiles
+from fastapi import UploadFile, File
+import os
+import shutil
+import uuid
 
 # --- Pydantic Models (ĐÃ CẬP NHẬT ĐẦY ĐỦ CÁC TRƯỜNG RATING) ---
 
@@ -173,6 +178,10 @@ class ReviewReviewRequest(BaseModel):
     
 # --- Khởi tạo Service ---
 itinerary_app = FastAPI(title="Itinerary Service")
+
+UPLOAD_DIR = "static/review_images"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
 itinerary_app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -338,7 +347,7 @@ def get_public_itineraries(
     offset = (page - 1) * limit
     
     try:
-        # SQL query với logic WHERE đúng
+        # --- SỬA Ở ĐÂY: Đổi 'reviews' thành 'ratings' và bỏ điều kiện status ---
         base_query = """
             SELECT 
                 i.id, i.name, i.description, 
@@ -349,7 +358,7 @@ def get_public_itineraries(
                 COUNT(r.id) AS review_count
             FROM itineraries i
             JOIN users u ON i.user_id = u.id
-            LEFT JOIN reviews r ON i.id = r.itinerary_id AND r.status = 'visible'
+            LEFT JOIN ratings r ON i.id = r.itinerary_id 
             WHERE i.is_public = 1
                 AND (%s IS NULL OR i.name LIKE %s)
                 AND (%s IS NULL OR i.total_duration_hours <= %s)
@@ -362,8 +371,8 @@ def get_public_itineraries(
         # Chuẩn bị parameters
         params = [
             query, f"%{query}%" if query else None,  # For name search
-            duration, duration,                      # For duration filter  
-            budget, budget,                          # For budget filter
+            duration_float, duration_float,          # For duration filter (Dùng biến đã convert)
+            budget_float, budget_float,              # For budget filter (Dùng biến đã convert)
             limit, offset                            # For pagination
         ]
         
@@ -372,7 +381,7 @@ def get_public_itineraries(
         cursor.execute(base_query, tuple(params))
         itineraries = cursor.fetchall()
         
-        # Count query riêng biệt để tránh vấn đề GROUP BY
+        # Count query (Không cần sửa vì không join ratings)
         count_query = """
             SELECT COUNT(*) as total 
             FROM itineraries i 
@@ -383,15 +392,15 @@ def get_public_itineraries(
         """
         count_params = [
             query, f"%{query}%" if query else None,
-            duration, duration,
-            budget, budget
+            duration_float, duration_float,
+            budget_float, budget_float
         ]
         
         cursor.execute(count_query, tuple(count_params))
         total_items = cursor.fetchone()['total']
         total_pages = (total_items + limit - 1) // limit
 
-        print(f"Found {len(itineraries)} itineraries, total pages: {total_pages}")  # Debug
+        print(f"Found {len(itineraries)} itineraries, total pages: {total_pages}")
 
         return JSONResponse(content={
             "itineraries": json.loads(json.dumps(itineraries, default=json_converter)),
@@ -401,7 +410,7 @@ def get_public_itineraries(
         
     except mysql.connector.Error as err:
         print(f"Lỗi truy vấn: {err}")
-        raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
+        raise HTTPException(status_code=500, detail=f"Lỗi truy vấn CSDL: {err}")
     finally:
         cursor.close()
         conn.close()
@@ -590,17 +599,38 @@ def get_itinerary_details(itinerary_id: int, user_id: int = Query(...)):
 
         # 3. Lấy Reviews (Đã sửa model CommentDetail để chứa rating)
         query_reviews = """
-            SELECT r.id, r.review_text AS content, r.rating_stars AS rating, r.created_at, 
-                   u.fullname AS author_name,
-                   u.username AS author_username,
-                   u.avatar_url AS author_avatar
+            SELECT 
+                r.id, r.review_text AS content, r.rating_stars AS rating, r.created_at, 
+                u.fullname AS author_name,
+                u.username AS author_username,
+                u.avatar_url AS author_avatar,
+                GROUP_CONCAT(ri.image_url SEPARATOR ',') as review_images
             FROM ratings r
             JOIN users u ON r.user_id = u.id
+            LEFT JOIN review_images ri ON r.id = ri.rating_id
             WHERE r.itinerary_id = %s
+            GROUP BY r.id
             ORDER BY r.created_at DESC
         """
         cursor.execute(query_reviews, (itinerary_id,))
-        reviews = cursor.fetchall()
+        raw_reviews = cursor.fetchall()
+
+        reviews = []
+        all_gallery_images = []
+
+        for r in raw_reviews:
+            imgs = []
+            if r['review_images']:
+                imgs = r['review_images'].split(',')
+                all_gallery_images.extend(imgs)
+            
+            # Convert lại thành dict để khớp model
+            r_dict = dict(r)
+            r_dict['images'] = imgs # Thêm field images
+            # Xóa key cũ để tránh lỗi model strict (nếu có)
+            if 'review_images' in r_dict: del r_dict['review_images']
+            
+            reviews.append(r_dict)
 
         # 4. Kiểm tra đã lưu
         query_saved = "SELECT 1 FROM saved_itineraries WHERE user_id = %s AND itinerary_id = %s"
@@ -610,11 +640,12 @@ def get_itinerary_details(itinerary_id: int, user_id: int = Query(...)):
         response_data = {
             "info": {**info, "is_saved_by_user": is_saved},
             "locations": locations,
-            "comments": reviews 
+            "comments": reviews,
+            "gallery": all_gallery_images[:5]
         }
         
         # Bây giờ Pydantic sẽ chấp nhận các trường avg_rating và rating
-        return JSONResponse(content=json.loads(json.dumps(FullItineraryDetails(**response_data).model_dump(), default=json_converter)))
+        return JSONResponse(content=json.loads(json.dumps(response_data, default=json_converter)))
 
     except mysql.connector.Error as err:
         print(f"Lỗi chi tiết: {err}")
@@ -912,41 +943,75 @@ def get_my_group_details(user_id: int = Query(...)):
         cursor.close()
         conn.close()
 
-# --- (SỬA) API Đăng Review (Đã thêm chặn tự đánh giá) ---
+# --- (SỬA LẠI HOÀN TOÀN) API Đăng Review có ảnh ---
 @itinerary_app.post("/itinerary/post-review")
-def post_review(request: PostReviewRequest): 
+def post_review(
+    user_id: int = Form(...),
+    itinerary_id: int = Form(...),
+    content: str = Form(...),
+    rating: int = Form(...),
+    images: List[UploadFile] = File(None) # (MỚI) Nhận danh sách file
+):
     conn = get_db_connection()
-    if conn is None:
-        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
-    
-    # (Quan trọng) Dùng dictionary=True để dễ truy cập tên cột
     cursor = conn.cursor(dictionary=True)
-    
     try:
-        # 1. Kiểm tra xem lộ trình có tồn tại không và lấy ID chủ sở hữu
-        check_query = "SELECT user_id FROM itineraries WHERE id = %s"
-        cursor.execute(check_query, (request.itinerary_id,))
-        itinerary = cursor.fetchone()
+        conn.start_transaction()
         
+        # 1. Kiểm tra tự đánh giá
+        cursor.execute("SELECT user_id FROM itineraries WHERE id = %s", (itinerary_id,))
+        itinerary = cursor.fetchone()
         if not itinerary:
-            raise HTTPException(status_code=404, detail="Không tìm thấy lộ trình này.")
-            
-        # 2. (MỚI) Kiểm tra: Người đánh giá có phải là chủ lộ trình không?
-        if itinerary['user_id'] == request.user_id:
-            raise HTTPException(status_code=403, detail="Bạn không thể tự đánh giá lộ trình của chính mình!")
+            raise HTTPException(status_code=404, detail="Lộ trình không tồn tại.")
+        if itinerary['user_id'] == user_id:
+            raise HTTPException(status_code=403, detail="Không thể tự đánh giá lộ trình của mình.")
 
-        # 3. Nếu hợp lệ thì mới cho Insert/Update
-        query = """
+        # 2. Lưu Rating
+        # Lưu ý: Logic này đang insert mới hoặc update cũ. 
+        # Để đơn giản cho phần ảnh, ta sẽ xóa ảnh cũ nếu update (hoặc chỉ insert mới).
+        # Ở đây giả sử insert/update rating trước.
+        query_rating = """
             INSERT INTO ratings (user_id, itinerary_id, review_text, rating_stars)
             VALUES (%s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE 
                 review_text = VALUES(review_text), 
-                rating_stars = VALUES(rating_stars), 
+                rating_stars = VALUES(rating_stars),
                 created_at = NOW()
         """
-        cursor.execute(query, (request.user_id, request.itinerary_id, request.content, request.rating))
+        cursor.execute(query_rating, (user_id, itinerary_id, content, rating))
+        
+        # Lấy ID của rating vừa insert/update
+        # Vì ON DUPLICATE KEY UPDATE không trả lastrowid chính xác nếu update, 
+        # ta cần select lại id.
+        cursor.execute("SELECT id FROM ratings WHERE user_id = %s AND itinerary_id = %s", (user_id, itinerary_id))
+        rating_row = cursor.fetchone()
+        rating_id = rating_row['id']
+
+        # 3. Xử lý ảnh (Nếu có)
+        if images:
+            saved_image_urls = []
+            for image in images:
+                if image.filename:
+                    # Tạo tên file unique
+                    file_ext = image.filename.split(".")[-1]
+                    filename = f"{uuid.uuid4()}.{file_ext}"
+                    file_path = os.path.join(UPLOAD_DIR, filename)
+                    
+                    # Lưu file xuống ổ cứng
+                    with open(file_path, "wb") as buffer:
+                        shutil.copyfileobj(image.file, buffer)
+                    
+                    # URL để truy cập (Lưu ý: port 8004 là service này)
+                    image_url = f"http://127.0.0.1:8004/static/review_images/{filename}"
+                    saved_image_urls.append((rating_id, image_url))
+            
+            if saved_image_urls:
+                cursor.executemany(
+                    "INSERT INTO review_images (rating_id, image_url) VALUES (%s, %s)", 
+                    saved_image_urls
+                )
+
         conn.commit()
-        return {"status": "success", "message": "Đã gửi đánh giá."}
+        return {"status": "success", "message": "Đã gửi đánh giá kèm ảnh."}
         
     except mysql.connector.Error as err:
         conn.rollback()
@@ -1339,6 +1404,52 @@ def get_all_pending_reports(admin_id: int = Query(...)):
     except mysql.connector.Error as err:
         print(f"Lỗi truy vấn: {err}")
         raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
+    finally:
+        cursor.close()
+        conn.close()
+
+# === API 33: Tạo báo cáo (Endpoint chung cho mọi loại report) ===
+@itinerary_app.post("/itinerary/reports/create")
+def create_report(payload: ReportPayload, reporter_id: int = Query(...)):
+    conn = get_db_connection()
+    if conn is None: raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
+    cursor = conn.cursor()
+    
+    # Logic kiểm tra phụ (Ví dụ: phải là thành viên nhóm mới được báo cáo nhóm)
+    if payload.report_type in ['group', 'user'] and payload.group_id:
+        check_query = "SELECT 1 FROM group_members WHERE user_id = %s AND group_id = %s"
+        cursor.execute(check_query, (reporter_id, payload.group_id))
+        if not cursor.fetchone():
+            raise HTTPException(status_code=403, detail="Bạn phải là thành viên của nhóm để báo cáo.")
+            
+    try:
+        # Tự động chọn ID phù hợp dựa trên report_type
+        # reported_rating_id dùng cho report_type='rating' (đã sửa tên)
+        # Sử dụng ON DUPLICATE KEY UPDATE để cập nhật lý do nếu báo cáo lại
+        query = """
+            INSERT INTO reports 
+            (reporter_id, report_type, group_id, reported_user_id, reported_rating_id, itinerary_id, reason, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'new')
+            ON DUPLICATE KEY UPDATE reason = VALUES(reason) 
+        """
+        # Sử dụng reported_review_id trong payload để mapping sang reported_rating_id trong DB
+        reported_rating_id = payload.reported_review_id if payload.report_type == 'rating' else None
+
+        cursor.execute(query, (
+            reporter_id, 
+            payload.report_type, 
+            payload.group_id, 
+            payload.reported_user_id, 
+            reported_rating_id,
+            payload.itinerary_id,
+            payload.reason
+        ))
+        conn.commit()
+        return {"status": "success", "message": "Đã gửi báo cáo."}
+        
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
     finally:
         cursor.close()
         conn.close()

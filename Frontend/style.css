@@ -15,7 +15,8 @@ body.login-page {
 
 /* Cột Form bên trái */
 .login-form-container {
-    flex: 1; /* Chiếm 50% chiều rộng */
+    flex: 1;
+    /* Chiếm 50% chiều rộng */
     display: flex;
     justify-content: center;
     align-items: center;
@@ -25,12 +26,14 @@ body.login-page {
 
 .login-content {
     width: 100%;
-    max-width: 400px; /* Giới hạn độ rộng của form */
+    max-width: 400px;
+    /* Giới hạn độ rộng của form */
 }
 
 .login-content h2 {
     color: #0056b3;
-    border-bottom: none; /* Bỏ gạch chân từ style cũ */
+    border-bottom: none;
+    /* Bỏ gạch chân từ style cũ */
     padding-bottom: 0;
     margin-bottom: 10px;
     font-size: 2rem;
@@ -44,7 +47,7 @@ body.login-page {
 /* Cột Hình ảnh bên phải */
 .login-image-container {
     flex: 1;
-    background-image: url('images/login-background.jpg'); 
+    background-image: url('images/login-background.jpg');
     background-size: cover;
     background-position: center;
 }
@@ -57,25 +60,32 @@ body.login-page {
 }
 
 #login-form input[type="text"] {
-    width: 100%; /* Kéo dài toàn bộ */
-    max-width: none; /* Bỏ giới hạn max-width cũ */
-    box-sizing: border-box; /* Quan trọng để padding không làm vỡ layout */
+    width: 100%;
+    /* Kéo dài toàn bộ */
+    max-width: none;
+    /* Bỏ giới hạn max-width cũ */
+    box-sizing: border-box;
+    /* Quan trọng để padding không làm vỡ layout */
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 4px;
     margin-bottom: 20px;
     font-size: 1rem;
 }
-#login-form input[type="text"]:focus, 
+
+#login-form input[type="text"]:focus,
 #login-form input[type="password"]:focus {
     box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
 }
 
 
 #login-form input[type="password"] {
-    width: 100%; /* Kéo dài toàn bộ */
-    max-width: none; /* Bỏ giới hạn max-width cũ */
-    box-sizing: border-box; /* Quan trọng để padding không làm vỡ layout */
+    width: 100%;
+    /* Kéo dài toàn bộ */
+    max-width: none;
+    /* Bỏ giới hạn max-width cũ */
+    box-sizing: border-box;
+    /* Quan trọng để padding không làm vỡ layout */
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 4px;
@@ -84,25 +94,27 @@ body.login-page {
 }
 
 #login-form button[type="submit"] {
-    width: 100%; /* Kéo dài toàn bộ */
+    width: 100%;
+    /* Kéo dài toàn bộ */
     padding: 12px 15px;
     font-size: 1.1rem;
     border-radius: 4px;
     margin-top: 10px;
     border: 0;
-    background-color:#007bff;
+    background-color: #007bff;
     color: beige;
 }
 
-#login-form button[type="submit"]:hover{
+#login-form button[type="submit"]:hover {
     background-color: #0056b3;
     color: #ffffff;
-} 
+}
 
 #msg {
     color: red;
     margin-top: 15px;
 }
+
 /* Signup link CSS */
 .signup-link {
     margin-top: 20px;
@@ -139,14 +151,15 @@ body.login-page {
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 4px;
-    margin-bottom: 15px; /* Thống nhất khoảng cách */
+    margin-bottom: 15px;
+    /* Thống nhất khoảng cách */
     font-size: 1rem;
 }
 
 #register-form input[type="text"]:focus,
 #register-form input[type="email"]:focus,
 #register-form input[type="password"]:focus {
-     box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
+    box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
 }
 
 #register-form button[type="submit"] {
@@ -156,11 +169,11 @@ body.login-page {
     border-radius: 4px;
     margin-top: 10px;
     border: 0;
-    background-color:#007bff;
+    background-color: #007bff;
     color: beige;
 }
 
-#register-form button[type="submit"]:hover{
+#register-form button[type="submit"]:hover {
     background-color: #0056b3;
     color: #ffffff;
 }
@@ -327,14 +340,17 @@ body.login-page {
 }
 
 .main-content {
-    flex: 3; /* Chiếm 3/4 không gian */
+    flex: 3;
+    /* Chiếm 3/4 không gian */
 }
 
 .sidebar {
-    flex: 1; /* Chiếm 1/4 không gian */
+    flex: 1;
+    /* Chiếm 1/4 không gian */
 }
 
-.main-content h3, .sidebar-widget h4 {
+.main-content h3,
+.sidebar-widget h4 {
     color: #333;
     border-bottom: 2px solid #007bff;
     padding-bottom: 5px;
@@ -348,7 +364,7 @@ body.login-page {
     border-radius: 8px;
     padding: 20px;
     margin-bottom: 20px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .itinerary-card h4 {
@@ -401,6 +417,7 @@ body.login-page {
     border-bottom: 1px dashed #ccc;
     padding-bottom: 10px;
 }
+
 .widget-list li:last-child {
     border-bottom: none;
     margin-bottom: 0;
@@ -411,9 +428,11 @@ body.login-page {
     color: #0056b3;
     font-weight: 600;
 }
+
 .widget-list a:hover {
     text-decoration: underline;
 }
+
 .group-meta {
     display: block;
     font-size: 0.85rem;
@@ -426,6 +445,7 @@ body.login-page {
     .dashboard-container {
         flex-direction: column;
     }
+
     .suggestion-form {
         flex-direction: column;
         align-items: stretch;
@@ -436,12 +456,16 @@ body.login-page {
     .main-nav {
         padding: 0 20px;
     }
+
     .main-nav .nav-links {
-        display: none; /* Ẩn link trên di động (cần menu burger) */
+        display: none;
+        /* Ẩn link trên di động (cần menu burger) */
     }
+
     .main-container {
         padding: 20px;
     }
+
     .card-footer {
         flex-direction: column;
         gap: 5px;
@@ -463,12 +487,13 @@ body.login-page {
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 4px;
-    margin-bottom: 15px; /* Thống nhất khoảng cách */
+    margin-bottom: 15px;
+    /* Thống nhất khoảng cách */
     font-size: 1rem;
 }
 
 #forgot-form input[type="email"]:focus {
-     box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
+    box-shadow: rgba(0, 102, 255, 0.534) 0px 3px 8px;
 }
 
 #forgot-form button[type="submit"] {
@@ -478,11 +503,11 @@ body.login-page {
     border-radius: 4px;
     margin-top: 10px;
     border: 0;
-    background-color:#007bff;
+    background-color: #007bff;
     color: beige;
 }
 
-#forgot-form button[type="submit"]:hover{
+#forgot-form button[type="submit"]:hover {
     background-color: #0056b3;
     color: #ffffff;
 }
@@ -491,9 +516,11 @@ body.login-page {
 
 /* 1. Kiểu chữ chung cho logo */
 .logo-text {
-    font-family: 'Nunito', sans-serif; /* Áp dụng phông chữ Nunito */
+    font-family: 'Nunito', sans-serif;
+    /* Áp dụng phông chữ Nunito */
     font-weight: 700;
-    color: #0056b3; /* Màu xanh đậm cho nhất quán */
+    color: #0056b3;
+    /* Màu xanh đậm cho nhất quán */
     text-decoration: none;
     margin: 0;
     padding: 0;
@@ -518,12 +545,14 @@ body.login-page {
 /* Tùy chỉnh cho link tên lộ trình (UC07) */
 .itinerary-card h4 a.itinerary-link {
     text-decoration: none;
-    color: #0056b3; /* Giữ màu xanh của thẻ h4 */
+    color: #0056b3;
+    /* Giữ màu xanh của thẻ h4 */
     transition: color 0.2s;
 }
 
 .itinerary-card h4 a.itinerary-link:hover {
-    color: #007bff; /* Đổi màu khi hover */
+    color: #007bff;
+    /* Đổi màu khi hover */
     text-decoration: underline;
 }
 
@@ -532,12 +561,14 @@ body.login-page {
 /* Tùy chỉnh cho link tên lộ trình (UC07) */
 .itinerary-card h4 a.itinerary-link {
     text-decoration: none;
-    color: #0056b3; /* Giữ màu xanh của thẻ h4 */
+    color: #0056b3;
+    /* Giữ màu xanh của thẻ h4 */
     transition: color 0.2s;
 }
 
 .itinerary-card h4 a.itinerary-link:hover {
-    color: #007bff; /* Đổi màu khi hover */
+    color: #007bff;
+    /* Đổi màu khi hover */
     text-decoration: underline;
 }
 
@@ -549,8 +580,14 @@ body.login-page {
     margin: 20px auto;
     padding: 0 40px;
 }
-.detail-timeline { flex: 3; }
-.detail-sidebar { flex: 2; }
+
+.detail-timeline {
+    flex: 3;
+}
+
+.detail-sidebar {
+    flex: 2;
+}
 
 #timeline-locations {
     background-color: #f8f9fa;
@@ -558,6 +595,7 @@ body.login-page {
     border-radius: 8px;
     padding: 20px;
 }
+
 .location-item {
     display: flex;
     align-items: center;
@@ -567,6 +605,7 @@ body.login-page {
     border-radius: 4px;
     margin-bottom: 10px;
 }
+
 .location-item-order {
     font-size: 1.5rem;
     font-weight: bold;
@@ -575,19 +614,37 @@ body.login-page {
     width: 30px;
     text-align: center;
 }
-.location-item p { margin: 0; }
-.location-item .location-name { font-weight: bold; }
-.location-item .location-category { font-size: 0.9rem; color: #555; }
 
-.info-box, .comments-box {
+.location-item p {
+    margin: 0;
+}
+
+.location-item .location-name {
+    font-weight: bold;
+}
+
+.location-item .location-category {
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.info-box,
+.comments-box {
     background-color: #f8f9fa;
     border: 1px solid #e0e0e0;
     border-radius: 8px;
     padding: 20px;
     margin-bottom: 20px;
 }
-.info-box h2 { margin-top: 0; }
-.info-author { font-style: italic; color: #555; }
+
+.info-box h2 {
+    margin-top: 0;
+}
+
+.info-author {
+    font-style: italic;
+    color: #555;
+}
 
 .save-button {
     background-color: #28a745;
@@ -600,9 +657,11 @@ body.login-page {
     cursor: pointer;
     transition: background-color 0.3s;
 }
+
 .save-button:hover {
     background-color: #218838;
 }
+
 .save-button.saved {
     background-color: #6c757d;
     cursor: not-allowed;
@@ -612,10 +671,24 @@ body.login-page {
     border-bottom: 1px solid #ddd;
     padding: 10px 0;
 }
-.comment:last-child { border-bottom: none; }
-.comment-author { font-weight: bold; color: #0056b3; }
-.comment-date { font-size: 0.8rem; color: #888; }
-.comment-body { margin-top: 5px; }
+
+.comment:last-child {
+    border-bottom: none;
+}
+
+.comment-author {
+    font-weight: bold;
+    color: #0056b3;
+}
+
+.comment-date {
+    font-size: 0.8rem;
+    color: #888;
+}
+
+.comment-body {
+    margin-top: 5px;
+}
 
 #comment-form textarea {
     width: 100%;
@@ -626,6 +699,7 @@ body.login-page {
     box-sizing: border-box;
     margin-bottom: 10px;
 }
+
 #comment-form button {
     background-color: #007bff;
     color: white;
@@ -634,29 +708,37 @@ body.login-page {
     border-radius: 4px;
     cursor: pointer;
 }
+
 #comment-form button:hover {
     background-color: #0056b3;
 }
-#detail-msg { margin-top: 15px; }
+
+#detail-msg {
+    margin-top: 15px;
+}
 
 /* --- Thêm vào cuối file style.css --- */
 /* --- Thêm vào cuối file style.css --- */
 
 /* (MỚI) CSS cho Avatar Dropdown (Click-based) */
 .user-menu {
-    position: relative; /* Cho phép menu định vị */
+    position: relative;
+    /* Cho phép menu định vị */
     display: flex;
     align-items: center;
 }
+
 .nav-avatar {
     width: 40px;
     height: 40px;
     border-radius: 50%;
     object-fit: cover;
     border: 2px solid #ddd;
-    cursor: pointer; /* Biến thành nút bấm */
+    cursor: pointer;
+    /* Biến thành nút bấm */
     transition: border-color 0.2s;
 }
+
 .nav-avatar:hover {
     border-color: #007bff;
 }
@@ -664,17 +746,19 @@ body.login-page {
 /* (MỚI) Menu thả xuống */
 .nav-dropdown {
     position: absolute;
-    top: 55px; /* Nằm ngay dưới avatar */
+    top: 55px;
+    /* Nằm ngay dưới avatar */
     right: 0;
     width: 200px;
     background-color: #ffffff;
     border: 1px solid #ddd;
     border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    overflow: hidden; /* Để bo góc các item bên trong */
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    /* Để bo góc các item bên trong */
     z-index: 2000;
 
-    display: none; 
+    display: none;
     opacity: 0;
     transform: translateY(-10px);
     transition: opacity 0.2s, transform 0.2s;
@@ -701,20 +785,25 @@ body.login-page {
     cursor: pointer;
     text-align: left;
 }
+
 .dropdown-item i {
     margin-right: 10px;
     width: 20px;
     text-align: center;
 }
+
 .dropdown-item:hover {
     background-color: #f8f9fa;
 }
 
 /* (MỚI) Tùy chỉnh nút Đăng xuất */
 #logout-btn.dropdown-item {
-    color: #dc3545; /* Màu đỏ */
-    border-top: 1px solid #f0f0f0; /* Tách biệt với các link khác */
+    color: #dc3545;
+    /* Màu đỏ */
+    border-top: 1px solid #f0f0f0;
+    /* Tách biệt với các link khác */
 }
+
 #logout-btn.dropdown-item:hover {
     background-color: #fdf2f2;
 }
@@ -729,6 +818,7 @@ body.login-page {
     border-bottom: 2px solid #007bff;
     padding-bottom: 5px;
 }
+
 .profile-form {
     max-width: 600px;
     background: #f8f9fa;
@@ -736,13 +826,16 @@ body.login-page {
     border-radius: 8px;
     padding: 30px;
 }
+
 .profile-form .form-group {
     margin-bottom: 15px;
 }
+
 .profile-form .form-group label {
     font-weight: bold;
     margin-bottom: 5px;
 }
+
 .profile-form input[type="text"],
 .profile-form input[type="email"],
 .profile-form textarea {
@@ -753,21 +846,26 @@ body.login-page {
     font-size: 1rem;
     box-sizing: border-box;
 }
+
 .profile-form input[disabled] {
     background-color: #eee;
     cursor: not-allowed;
 }
+
 .profile-form textarea {
     min-height: 100px;
 }
+
 .profile-hr {
     margin: 30px 0;
     border: 0;
     border-top: 1px solid #ddd;
 }
+
 .saved-itineraries #saved-list-container .itinerary-card {
     padding: 15px;
 }
+
 #profile-msg {
     font-weight: bold;
     margin-bottom: 15px;
@@ -779,10 +877,12 @@ body.login-page {
     display: flex;
     gap: 30px;
 }
+
 .profile-view-left {
     flex: 1;
     max-width: 300px;
 }
+
 .profile-view-right {
     flex: 3;
 }
@@ -790,13 +890,16 @@ body.login-page {
 /* Box bo tròn cho avatar */
 .profile-view-avatar {
     width: 100%;
-    padding-top: 100%; /* Tạo tỷ lệ 1:1 (hình vuông) */
-    border-radius: 50%; /* Bo thành hình tròn */
+    padding-top: 100%;
+    /* Tạo tỷ lệ 1:1 (hình vuông) */
+    border-radius: 50%;
+    /* Bo thành hình tròn */
     background-size: cover;
     background-position: center;
-    background-color: #eee; /* Màu nền chờ */
+    background-color: #eee;
+    /* Màu nền chờ */
     border: 5px solid #ffffff;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     margin-bottom: 20px;
 }
 
@@ -804,15 +907,19 @@ body.login-page {
 .profile-view-header {
     display: flex;
     gap: 15px;
-    align-items: baseline; /* Căn theo baseline chữ */
+    align-items: baseline;
+    /* Căn theo baseline chữ */
     margin-bottom: 20px;
 }
+
 .profile-view-header h2 {
     margin: 0;
-    border: none; /* Bỏ gạch chân của h2 cũ */
+    border: none;
+    /* Bỏ gạch chân của h2 cũ */
     padding: 0;
     font-size: 2rem;
 }
+
 .profile-view-header .text-muted {
     font-size: 1.2rem;
     color: #6c757d;
@@ -826,6 +933,7 @@ body.login-page {
     padding: 20px;
     margin-bottom: 20px;
 }
+
 .profile-view-box h3 {
     margin-top: 0;
     border-bottom: 2px solid #007bff;
@@ -838,19 +946,23 @@ body.login-page {
     padding: 0;
     margin: 0;
 }
+
 .contact-list li {
     display: flex;
     align-items: center;
     gap: 10px;
     margin-bottom: 12px;
     font-size: 0.95rem;
-    word-break: break-all; /* Tránh vỡ layout nếu email dài */
+    word-break: break-all;
+    /* Tránh vỡ layout nếu email dài */
 }
+
 .contact-list li .fas {
     color: #007bff;
     width: 20px;
     text-align: center;
 }
+
 .contact-list .placeholder {
     color: #888;
     font-style: italic;
@@ -858,11 +970,13 @@ body.login-page {
 
 /* Nút chỉnh sửa */
 .profile-view-edit-btn {
-    display: none; /* Ẩn mặc định, JS sẽ hiện ra */
+    display: none;
+    /* Ẩn mặc định, JS sẽ hiện ra */
     width: 100%;
     text-align: center;
     margin-bottom: 20px;
 }
+
 .profile-view-edit-btn .fas {
     margin-right: 8px;
 }
@@ -875,7 +989,8 @@ body.login-page {
 
 /* Thêm icon public/private */
 .itinerary-card .card-footer .fas {
-    color: #6c757d; /* Màu xám cho icon */
+    color: #6c757d;
+    /* Màu xám cho icon */
 }
 
 /* --- Thêm vào cuối file style.css --- */
@@ -887,19 +1002,24 @@ body.login-page {
     color: #007bff;
     text-decoration: none;
 }
+
 .widget-see-all:hover {
     text-decoration: underline;
 }
 
 /* --- Thêm vào cuối file style.css --- */
 .create-group-btn {
-    padding: 6px 10px; /* Làm nút nhỏ hơn */
+    padding: 6px 10px;
+    /* Làm nút nhỏ hơn */
     font-size: 0.85rem;
-    background-color: #17a2b8; /* Màu xanh info */
+    background-color: #17a2b8;
+    /* Màu xanh info */
 }
+
 .create-group-btn:hover {
     background-color: #117a8b;
 }
+
 .create-group-btn .fas {
     margin-right: 5px;
 }
@@ -908,11 +1028,14 @@ body.login-page {
 .close-group-btn {
     padding: 6px 10px;
     font-size: 0.85rem;
-    background-color: #dc3545; /* Màu đỏ (Nguy hiểm) */
+    background-color: #dc3545;
+    /* Màu đỏ (Nguy hiểm) */
 }
+
 .close-group-btn:hover {
     background-color: #c82333;
 }
+
 .close-group-btn .fas {
     margin-right: 5px;
 }
@@ -924,11 +1047,14 @@ body.login-page {
 }
 
 .btn-join {
-    background-color: #17a2b8; /* Màu cyan/light blue */
+    background-color: #17a2b8;
+    /* Màu cyan/light blue */
     color: white;
     padding: 8px 15px;
-    border-radius: 20px; /* Bo tròn hơn */
+    border-radius: 20px;
+    /* Bo tròn hơn */
 }
+
 .btn-join:hover {
     background-color: #138496;
 }
@@ -937,15 +1063,18 @@ body.login-page {
     float: right;
     font-size: 0.8rem;
 }
+
 .comment-report-btn {
     color: #888;
     cursor: pointer;
     text-decoration: none;
 }
+
 .comment-report-btn:hover {
     color: #dc3545;
     text-decoration: underline;
 }
+
 /* --- Thêm vào cuối file style.css --- */
 /* Nút báo cáo trong kết quả tìm kiếm (create_itinerary.html) */
 .location-item .report-btn {
@@ -957,6 +1086,7 @@ body.login-page {
     padding: 8px;
     margin-right: 5px;
 }
+
 .location-item .report-btn:hover {
     color: #dc3545;
 }
@@ -965,6 +1095,7 @@ body.login-page {
 .location-item .action-btn-group {
     display: flex;
 }
+
 .location-item .edit-btn {
     background: none;
     border: none;
@@ -973,6 +1104,7 @@ body.login-page {
     font-size: 0.9rem;
     padding: 8px;
 }
+
 .location-item .edit-btn:hover {
     color: #007bff;
 }
@@ -983,17 +1115,23 @@ body.login-page {
     gap: 15px;
     margin-top: 10px;
 }
+
 .filter-container .form-group {
-    flex: 1; /* Cho các trường co giãn đều */
+    flex: 1;
+    /* Cho các trường co giãn đều */
     margin-bottom: 10px;
 }
+
 .filter-container .form-group label {
-    font-size: 0.9rem; /* Chữ nhỏ hơn */
+    font-size: 0.9rem;
+    /* Chữ nhỏ hơn */
     margin-bottom: 4px;
 }
+
 .filter-container input,
 .filter-container select {
-    padding: 8px !important; /* Ghi đè padding cũ */
+    padding: 8px !important;
+    /* Ghi đè padding cũ */
     font-size: 0.9rem;
 }
 
@@ -1015,7 +1153,8 @@ body.login-page {
 /* Rating Stars */
 .star-rating {
     display: flex;
-    flex-direction: row-reverse; /* Để chọn sao từ phải qua trái */
+    flex-direction: row-reverse;
+    /* Để chọn sao từ phải qua trái */
     justify-content: flex-start;
     gap: 5px;
     font-size: 1.5rem;
@@ -1031,10 +1170,11 @@ body.login-page {
     transition: color 0.2s;
 }
 
-.star-rating input:checked ~ label,
+.star-rating input:checked~label,
 .star-rating label:hover,
-.star-rating label:hover ~ label {
-    color: #ffc107; /* Màu vàng */
+.star-rating label:hover~label {
+    color: #ffc107;
+    /* Màu vàng */
 }
 
 /* Hiển thị sao (chỉ xem) */
@@ -1042,9 +1182,608 @@ body.login-page {
     color: #ffc107;
     font-size: 0.9rem;
 }
+
 .stars-display .fas {
     margin-right: 1px;
 }
+
 .stars-display .far {
     color: #ccc;
+}
+
+/* --- Gallery đầu trang --- */
+.itinerary-gallery {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 10px;
+    margin-bottom: 30px;
+    height: 400px;
+}
+
+.gallery-main img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.gallery-grid {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+}
+
+.gallery-grid img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* --- Review Slider (Card nằm ngang) --- */
+.reviews-slider-section {
+    margin-top: 40px;
+    padding: 0 40px;
+}
+
+.reviews-slider {
+    display: flex;
+    overflow-x: auto;
+    gap: 20px;
+    padding-bottom: 20px;
+    /* Chừa chỗ cho thanh cuộn */
+    scroll-behavior: smooth;
+}
+
+.review-card {
+    min-width: 300px;
+    max-width: 300px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    flex-shrink: 0;
+}
+
+.review-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.review-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.review-card-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.review-card-text {
+    color: #555;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+.review-card-images-preview {
+    display: flex;
+    gap: 5px;
+}
+
+.review-thumb {
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* --- Upload Button --- */
+.upload-btn {
+    display: inline-block;
+    padding: 8px 15px;
+    background-color: #e9ecef;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #333;
+}
+
+.upload-btn:hover {
+    background-color: #dde0e3;
+}
+
+#image-preview-container {
+    display: flex;
+    gap: 5px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.preview-img {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* --- Modal Chi tiết Review --- */
+.review-modal-content {
+    max-width: 800px;
+}
+
+.review-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+}
+
+.modal-avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.review-text-full {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #333;
+}
+
+.review-images-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.review-full-img {
+    width: 100%;
+    height: 150px;
+    /* Cố định chiều cao để đều nhau */
+    object-fit: cover;
+    /* Scale ảnh */
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.review-full-img:hover {
+    transform: scale(1.05);
+}
+
+/* --- CSS CHO TRANG CHI TIẾT LỘ TRÌNH (itinerary_detail.html) --- */
+
+/* Bố cục chính */
+.detail-container {
+    display: flex;
+    gap: 30px;
+    max-width: 1400px;
+    margin: 20px auto;
+    padding: 0 40px;
+}
+
+.detail-timeline {
+    flex: 3;
+}
+
+.detail-sidebar {
+    flex: 2;
+}
+
+/* Timeline Styles */
+#timeline-locations {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.location-item {
+    display: flex;
+    align-items: center;
+    padding: 10px;
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin-bottom: 10px;
+}
+
+.location-item-order {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #007bff;
+    margin-right: 15px;
+    width: 30px;
+    text-align: center;
+}
+
+.location-item p {
+    margin: 0;
+}
+
+.location-item .location-name {
+    font-weight: bold;
+}
+
+.location-item .location-category {
+    font-size: 0.9rem;
+    color: #555;
+}
+
+/* Sidebar Styles (Info & Review Box) */
+.info-box,
+.comments-box {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.info-box h2 {
+    margin-top: 0;
+}
+
+.info-author {
+    font-style: italic;
+    color: #555;
+}
+
+/* Buttons */
+.save-button {
+    background-color: #28a745;
+    color: white;
+    font-size: 1.1rem;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.save-button.saved {
+    background-color: #6c757d;
+}
+
+/* Review Form Styles */
+#review-form textarea {
+    width: 100%;
+    min-height: 80px;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+}
+
+#review-form button {
+    background-color: #007bff;
+    color: white;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+#detail-msg {
+    margin-top: 15px;
+}
+
+/* Gallery Styles (Đầu trang) */
+.gallery-wrapper {
+    max-width: 1400px;
+    margin: 20px auto 0;
+    padding: 0 40px;
+}
+
+.itinerary-gallery {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 10px;
+    margin-bottom: 30px;
+    height: 400px;
+}
+
+.gallery-main img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.gallery-grid {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+}
+
+.gallery-grid img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* Review Slider Styles (Cuối trang) */
+.reviews-slider-section {
+    max-width: 1400px;
+    margin: 40px auto;
+    padding: 0 40px;
+}
+
+.reviews-slider {
+    display: flex;
+    overflow-x: auto;
+    gap: 20px;
+    padding-bottom: 20px;
+    scroll-behavior: smooth;
+}
+
+.review-card {
+    min-width: 300px;
+    max-width: 300px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    flex-shrink: 0;
+}
+
+.review-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.review-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.review-card-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.review-card-text {
+    color: #555;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+.review-card-images-preview {
+    display: flex;
+    gap: 5px;
+}
+
+.review-thumb {
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Upload Button & Preview */
+.upload-btn {
+    display: inline-block;
+    padding: 8px 15px;
+    background-color: #e9ecef;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #333;
+    border: 1px solid #ced4da;
+    margin-bottom: 10px;
+}
+
+.upload-btn:hover {
+    background-color: #dde0e3;
+}
+
+#image-preview-container {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+.preview-img {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Modal Custom Styles (Cho Review Detail) */
+.review-modal-content {
+    max-width: 800px;
+    width: 90%;
+}
+
+.review-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+}
+
+.modal-avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.review-text-full {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #333;
+}
+
+.review-images-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.review-full-img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.review-full-img:hover {
+    transform: scale(1.05);
+}
+
+/* Modal Base (Nếu chưa có hoặc muốn ghi đè) */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 3000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal-content {
+    background-color: #fefefe;
+    margin: 5% auto;
+    padding: 20px;
+    border: 1px solid #888;
+    border-radius: 8px;
+    position: relative;
+}
+
+.close-btn {
+    color: #aaa;
+    float: right;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.close-btn:hover {
+    color: black;
+}
+
+.comment {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    
+    display: flex;
+    flex-direction: column;
+}
+
+
+.comment-header {
+    margin-bottom: 8px !important;
+}
+
+.comment-date {
+    margin-top: auto !important;
+    font-size: 0.8rem;
+    color: #999;
+}
+.reviews-grid-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr); /* Chia 3 cột đều nhau */
+    gap: 20px; /* Khoảng cách giữa các thẻ */
+    min-height: 200px; /* Chiều cao tối thiểu */
+    padding: 5px 0;
+}
+
+/* 2. Thẻ Review (Card style) */
+.comment-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    display: flex;
+    flex-direction: column;
+    min-height: 180px; /* Chiều cao tối thiểu cho các thẻ đều nhau */
+    transition: transform 0.2s;
+}
+
+.comment-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+.comment-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.comment-body {
+    /* Logic cắt văn bản */
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-grow: 1; /* Cho phép giãn nở */
+    margin-bottom: 10px !important;
+}
+
+.comment-date-time {
+    margin-top: auto; /* Đẩy xuống đáy thẻ */
+    font-size: 0.8rem;
+    color: #999;
+    border-top: 1px dashed #eee;
+    padding-top: 8px;
+}
+
+/* 3. Nút Pagination */
+.review-pagination-controls .cta-button {
+    padding: 6px 12px;
+    font-size: 0.9rem;
+}
+.review-pagination-controls .cta-button:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+}
+.comment-card .fa-flag {
+    color: #999;
 }

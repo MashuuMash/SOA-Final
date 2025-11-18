@@ -180,7 +180,7 @@ async function loadPublicItineraries() {
     }
 }
 
-// (QUAN TRỌNG) Hàm này đã thêm phần hiển thị RATING
+// (SỬA LỖI) HÀM "Vẽ" DANH SÁCH LỘ TRÌNH
 function renderItineraryList(itineraries, container, title) {
     let htmlContent = `<h3>${title}</h3>`;
 
@@ -189,8 +189,14 @@ function renderItineraryList(itineraries, container, title) {
         return;
     }
 
-    itineraries.forEach(itinerary => {
-        const authorUsername = itinerary.author_username || "";
+   itineraries.forEach(itinerary => {
+        const authorUsername = itinerary.author_username || ""; 
+        
+        // --- KHAI BÁO BIẾN avgRating TẠI ĐÂY ---
+        // Nếu bạn thiếu dòng này, lỗi "avgRating is not defined" sẽ xuất hiện
+        const avgRating = parseFloat(itinerary.avg_rating || 0).toFixed(1);
+        const reviewCount = itinerary.review_count || 0;
+        // ---------------------------------------
 
         htmlContent += `
             <article class="itinerary-card">

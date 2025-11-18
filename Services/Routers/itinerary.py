@@ -2,7 +2,7 @@ from fastapi import APIRouter, Form, HTTPException, Depends, Request
 from typing import Optional
 import requests
 from Services.dependencies import get_current_user
-from Services.models import SaveFavoritePayload, PostCommentPayload
+from Services.models import SaveFavoritePayload, PostReviewPayload
 
 router = APIRouter(prefix="/bff", tags=["Itinerary"])
 
@@ -89,20 +89,6 @@ def bff_save_favorite(
     json_payload = {"user_id": current_user['id'], "itinerary_id": payload.itinerary_id}
     try:
         res = requests.post(f"{ITINERARY_SERVICE}/itinerary/save-favorite", json=json_payload)
-        if res.status_code != 200:
-            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
-        return res.json()
-    except requests.ConnectionError:
-        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
-
-@router.post("/post-comment")
-def bff_post_comment(
-    payload: PostCommentPayload,
-    current_user: dict = Depends(get_current_user)
-):
-    json_payload = {"user_id": current_user['id'], "itinerary_id": payload.itinerary_id, "content": payload.content}
-    try:
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/post-comment", json=json_payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()

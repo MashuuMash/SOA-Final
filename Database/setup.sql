@@ -180,6 +180,14 @@ CREATE TABLE password_resets (
     INDEX idx_email (email)
 );
 
+CREATE TABLE review_images (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    rating_id INT NOT NULL, -- Liên kết với bảng ratings
+    image_url VARCHAR(512) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (rating_id) REFERENCES ratings(id) ON DELETE CASCADE
+);
+
 -- Dữ liệu mẫu (INSERT) để test Rating
 INSERT INTO users (username, email, password_hash, fullname, role) VALUES 
 ('user1', 'user1@gmail.com', 'hash123', 'User One', 'Traveler'),
