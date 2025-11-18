@@ -38,20 +38,36 @@ async def bff_create_itinerary(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-@router.post("/get-public-itineraries")
+@router.post("/get-public")
 def bff_get_public_itineraries(
+    # Bắt buộc phải khai báo nhận các tham số là Form data
     query: Optional[str] = Form(None),
-    current_user: dict = Depends(get_current_user)
+    duration: Optional[str] = Form(None),
+    budget: Optional[str] = Form(None),
+    page: int = Form(1)
+    # Lưu ý: Không cần Depends(get_current_user) vì đây là search công khai
 ):
-    payload = {}
-    if query: payload['query'] = query
+    print(f"Gateway: forwarding public search with query={query}, duration={duration}, budget={budget}, page={page}")
+    
+    # Chuẩn bị payload dưới dạng Form data để khớp với Service 8004
+    form_data = {
+        "query": query,
+        "duration": duration,
+        "budget": budget,
+        "page": page
+    }
+    
     try:
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=payload)
+        # Chuyển tiếp request đến Itinerary Service (dùng 'data' để gửi Form-encoded)
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=form_data)
+        
         if res.status_code != 200:
-            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+            # Xử lý lỗi từ Itinerary Service
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail", "Lỗi từ Itinerary Service"))
+        
         return res.json()
     except requests.ConnectionError:
-        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+        raise HTTPException(status_code=503, detail="Itinerary Service (8004) không hoạt động.")
 
 @router.post("/find-location")
 def bff_find_location(

@@ -1328,86 +1328,122 @@ def review_itinerary_report(payload: dict, admin_id: int = Query(...)):
         conn.close()
 
 # === API 32: Process All Reports - Tổng hợp tất cả báo cáo ===
-@itinerary_app.get("/itinerary/admin/all-reports")
-def get_all_pending_reports(admin_id: int = Query(...)):
+@itinerary_app.post("/itinerary/get-public")
+def get_public_itineraries(
+    query: Optional[str] = Form(None),
+    duration: Optional[str] = Form(None),  # Nhận string rồi convert
+    budget: Optional[str] = Form(None),    # Nhận string rồi convert  
+    page: int = Form(1)
+):
+    # Convert string to float nếu có giá trị
+    duration_float = float(duration) if duration and duration != "None" else None
+    budget_float = float(budget) if budget and budget != "None" else None
+    
+    print(f"ItineraryService: query={query}, duration={duration_float}, budget={budget_float}, page={page}")
+    
     conn = get_db_connection()
     if conn is None:
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
     cursor = conn.cursor(dictionary=True)
     
+    limit = 5 
+    offset = (page - 1) * limit
+    
+    # Chuẩn bị giá trị tìm kiếm
+    search_pattern = f"%{query}%" if query else None
+    
     try:
-        query = """
-            (SELECT 
-                'location' as report_type,
-                r.id AS report_id,
-                r.reason,
-                r.created_at,
-                l.name AS target_name,
-                u.username AS reporter_username,
-                NULL AS extra_info
-            FROM reports r
-            JOIN locations l ON r.location_id = l.id
-            JOIN users u ON r.reporter_id = u.id
-            WHERE r.report_type = 'location' AND r.status = 'new')
-            
-            UNION ALL
-            
-            (SELECT 
-                'rating' as report_type,
-                r.id AS report_id,
-                r.reason,
-                r.created_at,
-                LEFT(rt.review_text, 50) AS target_name,
-                u.username AS reporter_username,
-                NULL AS extra_info
-            FROM reports r
-            JOIN ratings rt ON r.reported_rating_id = rt.id
-            JOIN users u ON r.reporter_id = u.id
-            WHERE r.report_type = 'rating' AND r.status = 'new')
-            
-            UNION ALL
-            
-            (SELECT 
-                'group' as report_type,
-                r.id AS report_id,
-                r.reason,
-                r.created_at,
-                g.group_name AS target_name,
-                u.username AS reporter_username,
-                r.report_type AS extra_info
-            FROM reports r
-            JOIN groups g ON r.group_id = g.id
-            JOIN users u ON r.reporter_id = u.id
-            WHERE r.report_type IN ('group', 'user') AND r.status = 'new')
-            
-            UNION ALL
-            
-            (SELECT 
-                'itinerary' as report_type,
-                r.id AS report_id,
-                r.reason,
-                r.created_at,
-                i.name AS target_name,
-                u.username AS reporter_username,
-                NULL AS extra_info
-            FROM reports r
-            JOIN itineraries i ON r.itinerary_id = i.id
-            JOIN users u ON r.reporter_id = u.id
-            WHERE r.report_type = 'itinerary' AND r.status = 'new')
-            
-            ORDER BY created_at ASC
+        # --- ĐÃ SỬA: Thêm điều kiện OR loc.address LIKE %s trong EXISTS subquery ---
+        base_query = """
+            SELECT 
+                i.id, i.name, i.description, 
+                i.total_budget, i.total_duration_hours,
+                u.fullname AS author_name,
+                u.username AS author_username,
+                COALESCE(AVG(r.rating_stars), 0) AS avg_rating,
+                COUNT(r.id) AS review_count
+            FROM itineraries i
+            JOIN users u ON i.user_id = u.id
+            LEFT JOIN ratings r ON i.id = r.itinerary_id 
+            WHERE i.is_public = 1
+                AND (
+                    (%s IS NULL) OR             -- Điều kiện 0: Nếu không có query
+                    (i.name LIKE %s) OR         -- Điều kiện 1: Khớp Tên Lộ trình
+                    (EXISTS (                    -- Điều kiện 2: Khớp Tên ĐỊA ĐIỂM HOẶC ĐỊA CHỈ
+                        SELECT 1 
+                        FROM itinerary_locations il
+                        JOIN locations loc ON il.location_id = loc.id
+                        WHERE il.itinerary_id = i.id 
+                          AND (loc.name LIKE %s OR loc.address LIKE %s) -- <--- ĐÃ THÊM OR loc.address LIKE %s
+                    ))
+                )
+                AND (%s IS NULL OR i.total_duration_hours <= %s)
+                AND (%s IS NULL OR i.total_budget <= %s)
+            GROUP BY i.id, i.name, i.description, i.total_budget, i.total_duration_hours, u.fullname, u.username
+            ORDER BY i.created_at DESC 
+            LIMIT %s OFFSET %s
         """
-        cursor.execute(query)
-        reports = cursor.fetchall()
-        return JSONResponse(content=json.loads(json.dumps(reports, default=json_converter)))
+        
+        # Chuẩn bị parameters (Lưu ý: search_pattern được dùng 3 lần cho tên lộ trình, tên địa điểm, và địa chỉ)
+        params = [
+            query,                 # Cho điều kiện 0: (%s IS NULL)
+            search_pattern,        # Cho điều kiện 1: (i.name LIKE %s)
+            search_pattern,        # Cho điều kiện 2a: (loc.name LIKE %s)
+            search_pattern,        # Cho điều kiện 2b: (loc.address LIKE %s)
+            duration_float, duration_float,
+            budget_float, budget_float,
+            limit, offset
+        ]
+        
+        # Count query cũng đã được sửa tương tự
+        count_query = """
+            SELECT COUNT(*) as total 
+            FROM itineraries i 
+            WHERE i.is_public = 1
+                AND (
+                    (%s IS NULL) OR 
+                    (i.name LIKE %s) OR 
+                    (EXISTS (
+                        SELECT 1 
+                        FROM itinerary_locations il
+                        JOIN locations loc ON il.location_id = loc.id
+                        WHERE il.itinerary_id = i.id 
+                          AND (loc.name LIKE %s OR loc.address LIKE %s)
+                    ))
+                )
+                AND (%s IS NULL OR i.total_duration_hours <= %s)
+                AND (%s IS NULL OR i.total_budget <= %s)
+        """
+        count_params = [
+            query, 
+            search_pattern, 
+            search_pattern,
+            search_pattern, 
+            duration_float, duration_float,
+            budget_float, budget_float
+        ]
+        
+        
+        cursor.execute(base_query, tuple(params))
+        itineraries = cursor.fetchall()
+        
+        cursor.execute(count_query, tuple(count_params))
+        total_items = cursor.fetchone()['total']
+        total_pages = (total_items + limit - 1) // limit
+
+        return JSONResponse(content={
+            "itineraries": json.loads(json.dumps(itineraries, default=json_converter)),
+            "total_pages": total_pages,
+            "current_page": page
+        })
         
     except mysql.connector.Error as err:
         print(f"Lỗi truy vấn: {err}")
-        raise HTTPException(status_code=500, detail="Lỗi truy vấn CSDL.")
+        raise HTTPException(status_code=500, detail=f"Lỗi truy vấn CSDL: {err}")
     finally:
         cursor.close()
         conn.close()
-
+        
 # === API 33: Tạo báo cáo (Endpoint chung cho mọi loại report) ===
 @itinerary_app.post("/itinerary/reports/create")
 def create_report(payload: ReportPayload, reporter_id: int = Query(...)):

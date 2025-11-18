@@ -192,37 +192,6 @@ async def bff_create_itinerary(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-@gateway.post("/bff/get-public-itineraries")
-def bff_get_public_itineraries(
-    query: Optional[str] = Form(None),
-    duration: Optional[float] = Form(None),
-    budget: Optional[float] = Form(None),
-    page: int = Form(1),
-    current_user: dict = Depends(get_current_user)
-):
-    # Tạo payload với TẤT CẢ parameters, kể cả None
-    payload = {
-        'page': page  # Luôn có page
-    }
-    
-    # Thêm các parameters không phải None
-    if query is not None:
-        payload['query'] = query
-    if duration is not None:
-        payload['duration'] = str(duration)  # Chuyển sang string để tránh lỗi type
-    if budget is not None:
-        payload['budget'] = str(budget)      # Chuyển sang string để tránh lỗi type
-    
-    print(f"🎯 GATEWAY FORWARDING - payload: {payload}")
-    
-    try:
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=payload)
-        if res.status_code != 200:
-            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
-        return res.json()
-    except requests.ConnectionError:
-        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
-
 # --- API Tìm kiếm Địa điểm ---
 @gateway.post("/bff/get-public-itineraries")
 def bff_get_public_itineraries(
