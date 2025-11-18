@@ -313,11 +313,16 @@ def create_itinerary(request: CreateItineraryRequest):
 @itinerary_app.post("/itinerary/get-public")
 def get_public_itineraries(
     query: Optional[str] = Form(None),
-    duration: Optional[float] = Form(None),
-    budget: Optional[float] = Form(None),
-    page: int = Form(1) 
+    duration: Optional[str] = Form(None),  # Nhận string rồi convert
+    budget: Optional[str] = Form(None),    # Nhận string rồi convert  
+    page: int = Form(1)
 ):
-    print(f"ItineraryService (8004): Lấy lộ trình (kèm Rating), query={query}, page={page}")
+    # Convert string to float nếu có giá trị
+    duration_float = float(duration) if duration and duration != "None" else None
+    budget_float = float(budget) if budget and budget != "None" else None
+    
+    print(f"ItineraryService: query={query}, duration={duration_float}, budget={budget_float}, page={page}")
+    
     conn = get_db_connection()
     if conn is None:
         raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
@@ -327,7 +332,7 @@ def get_public_itineraries(
     offset = (page - 1) * limit
     
     try:
-        # (SỬA QUAN TRỌNG) Thêm AVG(r.rating) và COUNT(r.id)
+        # SQL query với logic WHERE đúng
         base_query = """
             SELECT 
                 i.id, i.name, i.description, 
@@ -339,46 +344,48 @@ def get_public_itineraries(
             FROM itineraries i
             JOIN users u ON i.user_id = u.id
             LEFT JOIN reviews r ON i.id = r.itinerary_id AND r.status = 'visible'
+            WHERE i.is_public = 1
+                AND (%s IS NULL OR i.name LIKE %s)
+                AND (%s IS NULL OR i.total_duration_hours <= %s)
+                AND (%s IS NULL OR i.total_budget <= %s)
+            GROUP BY i.id, i.name, i.description, i.total_budget, i.total_duration_hours, u.fullname, u.username
+            ORDER BY i.created_at DESC 
+            LIMIT %s OFFSET %s
         """
-        params = []
-        where_clauses = []
-
-        # Logic tìm kiếm (như cũ)
-        if query:
-            # Lưu ý: Đơn giản hóa search để tránh lỗi GROUP BY phức tạp
-            # (Hoặc bạn giữ nguyên logic cũ nhưng phải đảm bảo GROUP BY đúng)
-            where_clauses.append("i.name LIKE %s") 
-            params.append(f"%{query}%")
-
-        # Logic lọc (như cũ)
-        if duration is not None:
-            where_clauses.append("COALESCE(i.total_duration_hours, 0) <= %s")
-            params.append(duration)
-        if budget is not None:
-            where_clauses.append("COALESCE(i.total_budget, 0) <= %s")
-            params.append(budget)
-
-        where_clauses.append("i.is_public = 1")
         
-        if where_clauses:
-            base_query += " WHERE " + " AND ".join(where_clauses)
-
-        # (BẮT BUỘC) Thêm GROUP BY để tính hàm AVG và COUNT
-        base_query += " GROUP BY i.id "
+        # Chuẩn bị parameters
+        params = [
+            query, f"%{query}%" if query else None,  # For name search
+            duration, duration,                      # For duration filter  
+            budget, budget,                          # For budget filter
+            limit, offset                            # For pagination
+        ]
         
-        # Phân trang
-        base_query += " ORDER BY i.created_at DESC LIMIT %s OFFSET %s"
-        params.extend([limit, offset])
-
+        print(f"Executing query with params: {params}")  # Debug
+        
         cursor.execute(base_query, tuple(params))
         itineraries = cursor.fetchall()
         
-        # Đếm tổng số trang (giữ nguyên logic đếm cũ hoặc đơn giản hóa)
-        count_query = "SELECT COUNT(DISTINCT id) as total FROM itineraries WHERE is_public = 1"
-        # (Bạn có thể copy lại logic đếm phức tạp nếu muốn giữ bộ lọc chính xác cho phân trang)
-        cursor.execute(count_query)
+        # Count query riêng biệt để tránh vấn đề GROUP BY
+        count_query = """
+            SELECT COUNT(*) as total 
+            FROM itineraries i 
+            WHERE i.is_public = 1
+                AND (%s IS NULL OR i.name LIKE %s)
+                AND (%s IS NULL OR i.total_duration_hours <= %s)
+                AND (%s IS NULL OR i.total_budget <= %s)
+        """
+        count_params = [
+            query, f"%{query}%" if query else None,
+            duration, duration,
+            budget, budget
+        ]
+        
+        cursor.execute(count_query, tuple(count_params))
         total_items = cursor.fetchone()['total']
         total_pages = (total_items + limit - 1) // limit
+
+        print(f"Found {len(itineraries)} itineraries, total pages: {total_pages}")  # Debug
 
         return JSONResponse(content={
             "itineraries": json.loads(json.dumps(itineraries, default=json_converter)),
@@ -392,8 +399,8 @@ def get_public_itineraries(
     finally:
         cursor.close()
         conn.close()
-
-# --- (SỬA) ENDPOINT 4.A: CHỈ TÌM TRONG CSDL ---
+        
+# --- (MỚI) ENDPOINT 4.A: CHỈ TÌM TRONG CSDL ---
 @itinerary_app.post("/itinerary/find-location-db")
 def find_location_db(
     query: str = Form(...),
