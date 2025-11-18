@@ -12,9 +12,10 @@ from pydantic import BaseModel
 class SaveFavoritePayload(BaseModel):
     itinerary_id: int
 
-class PostCommentPayload(BaseModel):
+class PostReviewPayload(BaseModel):
     itinerary_id: int
     content: str
+    rating: int
 
 class ProfileUpdatePayload(BaseModel):
     fullname: str
@@ -51,19 +52,19 @@ class ReviewLocationPayload(BaseModel):
     location_id: int
     action: str
 
-class ReviewCommentPayload(BaseModel):
+class ReviewReviewPayload(BaseModel):
     report_id: int
-    comment_id: int
+    review_id: int
     action: str
 
 class ReportPayload(BaseModel):
-    report_type: str  # 'location', 'group', 'user', 'comment', 'itinerary'
+    report_type: str
     reason: str
     group_id: Optional[int] = None
     reported_user_id: Optional[int] = None
     location_id: Optional[int] = None
     itinerary_id: Optional[int] = None
-    reported_comment_id: Optional[int] = None
+    reported_review_id: Optional[int] = None
 
 class ReviewGroupReportPayload(BaseModel):
     report_id: int
@@ -212,26 +213,30 @@ def bff_get_public_itineraries(
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
 # --- API Tìm kiếm Địa điểm ---
-@gateway.post("/bff/find-location-db")
-def bff_find_location_db(
-    query: str = Form(...),
-    category: Optional[str] = Form(None),
-    max_cost: Optional[float] = Form(None),
-    max_duration: Optional[float] = Form(None),
+@gateway.post("/bff/get-public-itineraries")
+def bff_get_public_itineraries(
+    query: Optional[str] = Form(None),
+    duration: Optional[float] = Form(None),
+    budget: Optional[float] = Form(None),
+    page: int = Form(1),
     current_user: dict = Depends(get_current_user)
 ):
-    print(f"Gateway: User '{current_user['username']}' đang tìm CSDL: {query}")
-    
-    payload = { 
-        "query": query,
-        "category": category,
-        "max_cost": max_cost,
-        "max_duration": max_duration
+
+    payload = {
+        "page": page 
     }
-    payload = {k: v for k, v in payload.items() if v is not None}
+    
+    if query: 
+        payload['query'] = query
+    if duration is not None: 
+        payload['duration'] = duration
+    if budget is not None: 
+        payload['budget'] = budget
 
     try:
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location-db", data=payload)
+        # Gửi đầy đủ payload sang Itinerary Service
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=payload)
+        
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
@@ -281,14 +286,19 @@ def bff_save_favorite(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-@gateway.post("/bff/post-comment")
-def bff_post_comment(
-    payload: PostCommentPayload,
+@gateway.post("/bff/post-review") # Đổi tên endpoint
+def bff_post_review(
+    payload: PostReviewPayload,
     current_user: dict = Depends(get_current_user)
 ):
-    json_payload = {"user_id": current_user['id'], "itinerary_id": payload.itinerary_id, "content": payload.content}
+    json_payload = {
+        "user_id": current_user['id'], 
+        "itinerary_id": payload.itinerary_id, 
+        "content": payload.content,
+        "rating": payload.rating # (MỚI)
+    }
     try:
-        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/post-comment", json=json_payload)
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/post-review", json=json_payload)
         if res.status_code != 200:
             raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
         return res.json()
@@ -716,3 +726,35 @@ def bff_send_group_message(
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+
+# Thêm vào phần Authentication Routes
+@gateway.post("/bff/forgot-password")
+def bff_forgot_password(email: str = Form(...)):
+    try:
+        # Gọi sang Auth Service
+        res = requests.post(f"{AUTH_SERVICE}/auth/forgot-password", data={"email": email})
+        
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+            
+        return res.json()
+        
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Auth service không phản hồi.")
+
+# Thêm vào phần Authentication Routes
+
+@gateway.post("/bff/reset-password")
+def bff_reset_password(
+    email: str = Form(...),
+    otp: str = Form(...),
+    new_password: str = Form(...)
+):
+    data = {"email": email, "otp": otp, "new_password": new_password}
+    try:
+        res = requests.post(f"{AUTH_SERVICE}/auth/reset-password", data=data)
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+        return res.json()
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Auth service không phản hồi.")

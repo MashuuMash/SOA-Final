@@ -340,43 +340,57 @@ function openDetailsModal(location) {
     detailsModal.style.display = "block";
 }
 
-
+// (SỬA) Cập nhật Marker an toàn hơn
 async function updateMapMarkers(locations, fitBounds = false) {
     if (!map) return;
 
-    // Xóa marker cũ (Map4D)
+    // 1. Xóa marker cũ
     mapMarkers.forEach(marker => marker.setMap(null));
     mapMarkers = [];
 
-    // (MỚI) Lọc ra các địa điểm "lỗi" (có tọa độ null hoặc không phải là số)
+    // 2. Lọc địa điểm lỗi
     const validLocations = locations.filter(loc => 
         loc.latitude != null && loc.longitude != null &&
-        !isNaN(loc.latitude) && !isNaN(loc.longitude)
+        !isNaN(parseFloat(loc.latitude)) && 
+        !isNaN(parseFloat(loc.longitude))
     );
 
-    if (validLocations.length === 0) return; // Không có gì để vẽ
+    if (validLocations.length === 0) return;
 
-    let bounds = [];
+    let bounds = new map4d.LatLngBounds();
 
-    // (SỬA) Dùng validLocations thay vì locations
-    validLocations.forEach(loc => {
-        const position = { lat: parseFloat(loc.latitude), lng: parseFloat(loc.longitude) };
-
-        // (Đã lọc ở trên)
+    // 3. Vẽ Marker mới
+    validLocations.forEach((loc, index) => {
+        const position = new map4d.LatLng(parseFloat(loc.latitude), parseFloat(loc.longitude));
+        
         const marker = new map4d.Marker({
             position: position,
-            map: map,
-            title: loc.name
+            title: loc.name,
+            label: new map4d.MarkerLabel({ 
+                text: (index + 1).toString(),
+                color: "#FFFFFF",
+                fontSize: 12 
+            })
         });
 
+        // (QUAN TRỌNG) Gán marker vào map thủ công để chắc chắn nó hiện
+        marker.setMap(map);
+
         mapMarkers.push(marker);
-        bounds.push(position);
+        bounds.extend(position);
     });
 
-    if (fitBounds && bounds.length > 0) {
-        map.fitBounds(bounds, { top: 20, right: 20, bottom: 20, left: 20 });
-        if (bounds.length === 1) {
-            map.setZoom(15);
+    // 4. Căn chỉnh bản đồ
+    if (fitBounds && validLocations.length > 0) {
+        map.fitBounds(bounds, { padding: 20 });
+        
+        // Zoom gần nếu chỉ có 1 điểm (Kiểm tra hàm setZoom tồn tại không)
+        if (validLocations.length === 1) {
+            if (typeof map.setZoom === 'function') {
+                map.setZoom(15);
+            } else {
+                console.warn("Hàm map.setZoom không tồn tại (có thể do sai version SDK)");
+            }
         }
     }
 }

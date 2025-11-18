@@ -152,24 +152,20 @@
     <div class="main-container">
         <div class="main-content" style="flex: 1;">
 
+            <div class="filter-bar"
+                style="margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-radius: 8px; display: flex; gap: 20px; align-items: center;">
+                <i class="fas fa-filter"></i> <strong>Lọc kết quả:</strong>
+                <div class="form-group" style="margin-bottom: 0; flex: 1; max-width: 200px;">
+                    <select id="filter-gender" style="width: 100%; padding: 8px;">
+                        <option value="any">Bất kỳ</option>
+                        <option value="male">Chỉ Nam</option>
+                        <option value="female">Chỉ Nữ</option>
+                    </select>
+                </div>
+                <button id="filter-apply-btn" class="cta-button" style="padding: 8px 15px;">Áp dụng</button>
+            </div>
+
             <div class="page-header">
-                <div class="filter-bar"
-                    style="margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-radius: 8px; display: flex; gap: 20px; align-items: center;">
-                    <i class="fas fa-filter"></i> <strong>Lọc kết quả:</strong>
-                    <div class="form-group" style="margin-bottom: 0; flex: 1; max-width: 200px;">
-                        <label for="filter-gender" style="font-weight: normal; margin-bottom: 5px;">Yêu cầu giới
-                            tính</label>
-                        <select id="filter-gender" style="width: 100%; padding: 8px;">
-                            <option value="any">Bất kỳ</option>
-                            <option value="male">Chỉ Nam</option>
-                            <option value="female">Chỉ Nữ</option>
-                        </select>
-                    </div>
-                    <button id="filter-apply-btn" class="cta-button" style="padding: 8px 15px;">Áp dụng</button>
-                </div>
-                <div id="groups-list-container">
-                    <p>Đang tải danh sách nhóm...</p>
-                </div>
                 <h3 id="page-title">Các nhóm đang mở (UC08)</h3>
                 <button class="cta-button" id="open-create-group-modal">
                     <i class="fas fa-plus"></i> Tạo nhóm mới

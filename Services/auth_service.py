@@ -4,6 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from jose import JWTError, jwt
 from datetime import datetime, timedelta, timezone
+import secrets
+import random
+import string
 import time
 import requests 
 from pydantic import BaseModel # (MỚI)
@@ -100,6 +103,30 @@ def send_registration_email_service(to_email: str, fullname: str):
             print(f"!!! LOI MAIL SERVICE: Service tra ve ma {res.status_code}. Response: {res.text}")
     except requests.RequestException as e:
         print(f"!!! LOI GUI EMAIL: Khong the ket noi den Mail Service ({MAIL_SERVICE_URL}). Loi: {e}")
+
+def send_reset_email_service(to_email: str, reset_link: str):
+    try:
+        subject = "Yêu cầu khôi phục mật khẩu - Pocket Trip"
+        body = f"""
+        <!DOCTYPE html>
+        <html lang="vi">
+        <body style="font-family: Arial, sans-serif;">
+            <h2>Khôi phục mật khẩu</h2>
+            <p>Chúng tôi nhận được yêu cầu khôi phục mật khẩu cho tài khoản của bạn.</p>
+            <p>Vui lòng nhấp vào liên kết dưới đây để đặt lại mật khẩu (Liên kết hết hạn sau 15 phút):</p>
+            <p>
+                <a href="{reset_link}" style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
+                    Đặt lại mật khẩu
+                </a>
+            </p>
+            <p>Nếu bạn không yêu cầu, vui lòng bỏ qua email này.</p>
+        </body>
+        </html>
+        """
+        email_data = { "to_email": to_email, "subject": subject, "body": body }
+        requests.post(MAIL_SERVICE_URL, data=email_data, timeout=5)
+    except Exception as e:
+        print(f"Lỗi gửi email reset: {e}")
 
 # ---------------- Login ----------------
 @auth_app.post("/auth/login")
@@ -368,6 +395,96 @@ def update_user_role(payload: UpdateRolePayload, admin_id: int = Query(...)):
 
         return {"status": "success", "message": f"Đã cập nhật vai trò cho user {payload.user_id}."}
         
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+# Thêm vào cuối file auth_service.py
+@auth_app.post("/auth/forgot-password")
+def forgot_password(email: str = Form(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    try:
+        # 1. Kiểm tra email
+        cursor.execute("SELECT id, fullname FROM users WHERE email = %s", (email,))
+        user = cursor.fetchone()
+        
+        if user:
+            # 2. Tạo OTP 6 số ngẫu nhiên
+            otp = ''.join(random.choices(string.digits, k=6))
+            
+            # 3. Hết hạn sau 5 phút
+            expires_at = datetime.now() + timedelta(minutes=5)
+            
+            # 4. Lưu OTP (Xóa cái cũ trước)
+            cursor.execute("DELETE FROM password_resets WHERE email = %s", (email,))
+            cursor.execute("INSERT INTO password_resets (email, token, expires_at) VALUES (%s, %s, %s)", 
+                           (email, otp, expires_at))
+            conn.commit()
+            
+            # 5. Gửi Email chứa OTP
+            subject = "Mã xác nhận khôi phục mật khẩu - Pocket Trip"
+            body = f"""
+            <!DOCTYPE html>
+            <html lang="vi">
+            <body style="font-family: Arial, sans-serif;">
+                <h3>Xin chào {user['fullname']},</h3>
+                <p>Bạn đã yêu cầu đặt lại mật khẩu. Đây là mã OTP của bạn:</p>
+                <h1 style="color: #007bff; letter-spacing: 5px;">{otp}</h1>
+                <p>Mã này sẽ hết hạn sau 5 phút. Tuyệt đối không chia sẻ mã này cho ai.</p>
+            </body>
+            </html>
+            """
+            email_data = { "to_email": email, "subject": subject, "body": body }
+            try:
+                requests.post(MAIL_SERVICE_URL, data=email_data, timeout=5)
+            except:
+                print("Lỗi gửi mail nhưng vẫn tiếp tục quy trình.")
+            
+        return {"status": "success", "message": "Đã gửi mã OTP đến email (nếu tồn tại)."}
+
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+@auth_app.post("/auth/reset-password")
+def reset_password_with_otp(
+    email: str = Form(...),
+    otp: str = Form(...),
+    new_password: str = Form(...)
+):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    try:
+        # 1. Kiểm tra OTP có khớp và còn hạn không
+        query = """
+            SELECT * FROM password_resets 
+            WHERE email = %s AND token = %s AND expires_at > NOW()
+        """
+        cursor.execute(query, (email, otp))
+        record = cursor.fetchone()
+        
+        if not record:
+            raise HTTPException(status_code=400, detail="Mã OTP không chính xác hoặc đã hết hạn.")
+            
+        # 2. Cập nhật mật khẩu mới (Dùng SHA2 giống lúc đăng ký)
+        update_query = "UPDATE users SET password_hash = SHA2(%s, 256) WHERE email = %s"
+        cursor.execute(update_query, (new_password, email))
+        
+        # 3. Xóa OTP sau khi dùng xong
+        cursor.execute("DELETE FROM password_resets WHERE email = %s", (email,))
+        conn.commit()
+        
+        return {"status": "success", "message": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại."}
+
     except mysql.connector.Error as err:
         conn.rollback()
         raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")

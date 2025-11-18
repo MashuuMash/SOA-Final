@@ -175,6 +175,8 @@ body.login-page {
     background-color: #ffffff;
     border-bottom: 2px solid #f0f0f0;
     height: 70px;
+    position: relative;
+    z-index: 2000;
 }
 
 
@@ -669,10 +671,9 @@ body.login-page {
     border: 1px solid #ddd;
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    z-index: 1000;
     overflow: hidden; /* Để bo góc các item bên trong */
+    z-index: 2000;
 
-    /* Ẩn menu mặc định */
     display: none; 
     opacity: 0;
     transform: translateY(-10px);
@@ -1009,4 +1010,41 @@ body.login-page {
 
 .suggestion-item:last-child {
     border-bottom: none;
+}
+
+/* Rating Stars */
+.star-rating {
+    display: flex;
+    flex-direction: row-reverse; /* Để chọn sao từ phải qua trái */
+    justify-content: flex-start;
+    gap: 5px;
+    font-size: 1.5rem;
+}
+
+.star-rating input {
+    display: none;
+}
+
+.star-rating label {
+    color: #ccc;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.star-rating input:checked ~ label,
+.star-rating label:hover,
+.star-rating label:hover ~ label {
+    color: #ffc107; /* Màu vàng */
+}
+
+/* Hiển thị sao (chỉ xem) */
+.stars-display {
+    color: #ffc107;
+    font-size: 0.9rem;
+}
+.stars-display .fas {
+    margin-right: 1px;
+}
+.stars-display .far {
+    color: #ccc;
 }

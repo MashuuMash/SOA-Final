@@ -5,9 +5,10 @@ from typing import Optional
 class SaveFavoritePayload(BaseModel):
     itinerary_id: int
 
-class PostCommentPayload(BaseModel):
+class PostReviewPayload(BaseModel):
     itinerary_id: int
     content: str
+    rating: int
 
 class ProfileUpdatePayload(BaseModel):
     fullname: str
@@ -44,16 +45,19 @@ class ReviewLocationPayload(BaseModel):
     location_id: int
     action: str
 
-class ReviewCommentPayload(BaseModel):
+class ReviewReviewPayload(BaseModel):
     report_id: int
-    comment_id: int
+    review_id: int
     action: str
 
 class ReportPayload(BaseModel):
     report_type: str
     reason: str
-    group_id: int
+    group_id: Optional[int] = None
     reported_user_id: Optional[int] = None
+    location_id: Optional[int] = None
+    itinerary_id: Optional[int] = None
+    reported_review_id: Optional[int] = None
 
 class ReviewGroupReportPayload(BaseModel):
     report_id: int

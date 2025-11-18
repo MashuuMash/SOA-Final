@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 5. Gắn sự kiện cho nút Lưu và Comment
     document.getElementById("save-favorite-btn").addEventListener("click", handleSaveItinerary);
-    document.getElementById("comment-form").addEventListener("submit", handlePostComment);
+    document.getElementById("review-form").addEventListener("submit", handlePostReview);
     document.getElementById("copy-itinerary-btn").addEventListener("click", handleCopyItinerary);
 });
 
@@ -158,9 +158,15 @@ function renderDetails(info) {
             <strong>${info.author_name}</strong>
         </a>
     `;
-    
+    document.getElementById("itinerary-author").insertAdjacentHTML('afterend', ratingHtml);
     document.getElementById("itinerary-description").textContent = info.description || "Chưa có mô tả.";
-
+    const ratingHtml = `
+        <div style="margin: 10px 0;">
+            <span style="font-size: 1.5rem; font-weight:bold; color:#333;">${parseFloat(info.avg_rating).toFixed(1)}</span>
+            ${generateStars(Math.round(info.avg_rating))}
+            <span style="color:#666; font-size: 0.9rem;">(${info.review_count} đánh giá)</span>
+        </div>
+    `;
     const saveBtn = document.getElementById("save-favorite-btn");
     if (info.is_saved_by_user) {
         saveBtn.textContent = "Đã lưu vào yêu thích";
@@ -277,45 +283,73 @@ async function handleSaveItinerary() {
     }
 }
 
-async function handlePostComment(event) {
+async function handlePostReview(event) {
     event.preventDefault();
-    const commentInput = document.getElementById("comment-content");
-    const content = commentInput.value;
+    
+    const contentInput = document.getElementById("review-content");
+    const content = contentInput.value.trim();
     const msgElement = document.getElementById("detail-msg");
-
-    if (content.length < 3) {
-        msgElement.textContent = "Bình luận phải có ít nhất 3 ký tự.";
+    
+    // Lấy giá trị sao đã chọn (radio button)
+    const ratingInput = document.querySelector('input[name="rating"]:checked');
+    
+    // Validate
+    if (!ratingInput) {
+        alert("Vui lòng chọn số sao đánh giá!");
+        return;
+    }
+    
+    const rating = parseInt(ratingInput.value);
+    
+    // (Tùy chọn) Yêu cầu nội dung nếu đánh giá thấp
+    if (rating <= 3 && content.length < 5) {
+        msgElement.textContent = "Với đánh giá thấp, vui lòng cho biết lý do cụ thể hơn.";
         msgElement.style.color = "red";
         return;
     }
 
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Đang gửi...";
+
     try {
-        const res = await fetch("http://127.0.0.1:8000/bff/post-comment", {
+        const res = await fetch("http://127.0.0.1:8000/bff/post-review", {
             method: "POST",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
+            headers: { 
+                'Authorization': `Bearer ${token}`, 
+                'Content-Type': 'application/json' 
             },
             body: JSON.stringify({
-                itinerary_id: currentItineraryId,
-                content: content
+                itinerary_id: parseInt(currentItineraryId),
+                content: content,
+                rating: rating
             })
         });
 
         if (res.ok) {
-            msgElement.textContent = "Đăng bình luận thành công!";
+            msgElement.textContent = "Đánh giá thành công!";
             msgElement.style.color = "green";
-            commentInput.value = ""; 
-            loadItineraryDetails(currentItineraryId); 
+            
+            // Reset form
+            contentInput.value = "";
+            // Reset sao về 5
+            document.getElementById("star5").checked = true; 
+            
+            // Tải lại chi tiết để cập nhật danh sách review và điểm trung bình
+            loadItineraryDetails(currentItineraryId);
+            
         } else if (res.status === 401) {
             handleAutoLogout();
         } else {
             const err = await res.json();
-            throw new Error(err.detail);
+            throw new Error(err.detail || "Lỗi khi gửi đánh giá.");
         }
-    } catch (error) {
-        msgElement.textContent = `Lỗi: ${error.message}`;
+    } catch (e) {
+        msgElement.textContent = `Lỗi: ${e.message}`;
         msgElement.style.color = "red";
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Gửi Đánh giá";
     }
 }
 // (MỚI) HÀM XỬ LÝ BÁO CÁO BÌNH LUẬN (UC13)
@@ -538,4 +572,72 @@ function handleCopyItinerary() {
         // Có thể lỗi nếu CSDL quá lớn
         alert("Lỗi khi sao chép: " + e.message);
     }
+}
+
+function generateStars(rating) {
+    let html = '<span class="stars-display">';
+    for (let i = 1; i <= 5; i++) {
+        if (i <= rating) {
+            html += '<i class="fas fa-star"></i>';
+        } else {
+            html += '<i class="far fa-star"></i>'; // Sao rỗng
+        }
+    }
+    html += '</span>';
+    return html;
+}
+
+function renderReviews(reviews) {
+    const container = document.getElementById("reviews-list");
+    const countElement = document.getElementById("review-count");
+    
+    if (countElement) countElement.textContent = reviews.length;
+    
+    if (!reviews || reviews.length === 0) {
+        container.innerHTML = "<p style='color: #777; font-style: italic;'>Chưa có đánh giá nào. Hãy là người đầu tiên đánh giá!</p>";
+        return;
+    }
+
+    container.innerHTML = "";
+    reviews.forEach(rev => {
+        const authorUsername = rev.author_username || "";
+        
+        // Logic nút báo cáo: Không hiện nếu là review của chính mình
+        let reportButton = '';
+        if (loggedInUser && loggedInUser.username !== authorUsername) {
+            reportButton = `
+                <span class="comment-actions" style="float: right; font-size: 0.8rem;">
+                    <a href="#" class="comment-report-btn" 
+                       style="color: #888; text-decoration: none;"
+                       onclick="event.preventDefault(); handleReportReview(${rev.id});">
+                       <i class="fas fa-flag"></i> Báo cáo
+                    </a>
+                </span>
+            `;
+        }
+
+        container.innerHTML += `
+            <div class="comment" style="border-bottom: 1px solid #eee; padding: 15px 0;">
+                ${reportButton}
+                <div class="comment-header" style="display: flex; align-items: center; margin-bottom: 5px;">
+                    <img src="${rev.author_avatar || 'images/default-avatar.png'}" 
+                         style="width: 32px; height: 32px; border-radius: 50%; margin-right: 10px; object-fit: cover;">
+                    
+                    <div>
+                        <p class="comment-author" style="margin: 0; font-weight: bold; color: #0056b3;">
+                            <a href="profile.html?username=${authorUsername}" class="profile-link" style="text-decoration: none; color: inherit;">
+                                ${rev.author_name}
+                            </a>
+                        </p>
+                        <div style="line-height: 1;">${generateStars(rev.rating)}</div>
+                    </div>
+                </div>
+                
+                <p class="comment-body" style="margin: 5px 0; color: #333;">${rev.content}</p>
+                <p class="comment-date" style="margin: 0; font-size: 0.8rem; color: #999;">
+                    ${new Date(rev.created_at).toLocaleString('vi-VN')}
+                </p>
+            </div>
+        `;
+    });
 }

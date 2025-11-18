@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chi tiết Lộ trình - Pocket Trip</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    
+
     <style>
         .detail-container {
             display: flex;
@@ -15,15 +16,22 @@
             margin: 20px auto;
             padding: 0 40px;
         }
-        .detail-timeline { flex: 3; }
-        .detail-sidebar { flex: 2; }
-        
+
+        .detail-timeline {
+            flex: 3;
+        }
+
+        .detail-sidebar {
+            flex: 2;
+        }
+
         #timeline-locations {
             background-color: #f8f9fa;
             border: 1px solid #e0e0e0;
             border-radius: 8px;
             padding: 20px;
         }
+
         .location-item {
             display: flex;
             align-items: center;
@@ -33,6 +41,7 @@
             border-radius: 4px;
             margin-bottom: 10px;
         }
+
         .location-item-order {
             font-size: 1.5rem;
             font-weight: bold;
@@ -41,20 +50,38 @@
             width: 30px;
             text-align: center;
         }
-        .location-item p { margin: 0; }
-        .location-item .location-name { font-weight: bold; }
-        .location-item .location-category { font-size: 0.9rem; color: #555; }
-        
-        .info-box, .comments-box {
+
+        .location-item p {
+            margin: 0;
+        }
+
+        .location-item .location-name {
+            font-weight: bold;
+        }
+
+        .location-item .location-category {
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .info-box,
+        .comments-box {
             background-color: #f8f9fa;
             border: 1px solid #e0e0e0;
             border-radius: 8px;
             padding: 20px;
             margin-bottom: 20px;
         }
-        .info-box h2 { margin-top: 0; }
-        .info-author { font-style: italic; color: #555; }
-        
+
+        .info-box h2 {
+            margin-top: 0;
+        }
+
+        .info-author {
+            font-style: italic;
+            color: #555;
+        }
+
         .save-button {
             background-color: #28a745;
             color: white;
@@ -65,18 +92,33 @@
             border-radius: 4px;
             cursor: pointer;
         }
+
         .save-button.saved {
             background-color: #6c757d;
         }
-        
+
         .comment {
             border-bottom: 1px solid #ddd;
             padding: 10px 0;
         }
-        .comment:last-child { border-bottom: none; }
-        .comment-author { font-weight: bold; color: #0056b3; }
-        .comment-date { font-size: 0.8rem; color: #888; }
-        .comment-body { margin-top: 5px; }
+
+        .comment:last-child {
+            border-bottom: none;
+        }
+
+        .comment-author {
+            font-weight: bold;
+            color: #0056b3;
+        }
+
+        .comment-date {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .comment-body {
+            margin-top: 5px;
+        }
 
         #comment-form textarea {
             width: 100%;
@@ -87,6 +129,7 @@
             box-sizing: border-box;
             margin-bottom: 10px;
         }
+
         #comment-form button {
             background-color: #007bff;
             color: white;
@@ -95,9 +138,13 @@
             border-radius: 4px;
             cursor: pointer;
         }
-        #detail-msg { margin-top: 15px; }
+
+        #detail-msg {
+            margin-top: 15px;
+        }
     </style>
 </head>
+
 <body>
     <nav class="main-nav">
         <div class="nav-left">
@@ -111,7 +158,7 @@
         <div class="nav-right">
             <div class="user-menu" id="user-menu-container">
                 <img src="images/default-avatar.png" alt="Avatar" id="nav-avatar" class="nav-avatar">
-                
+
                 <div class="nav-dropdown" id="nav-dropdown-menu">
                     <a href="profile.html" class="dropdown-item">
                         <i class="fas fa-user"></i> Trang cá nhân
@@ -125,14 +172,14 @@
     </nav>
 
     <div class="detail-container">
-        
+
         <div class="detail-timeline">
             <div id="timeline-locations">
-                </div>
+            </div>
         </div>
 
         <div class="detail-sidebar">
-            
+
             <div class="info-box">
                 <h2 id="itinerary-name">Đang tải...</h2>
                 <p class="info-author" id="itinerary-author"></p>
@@ -141,29 +188,48 @@
                 <button class="save-button" id="save-favorite-btn">
                     <i class="fas fa-heart"></i> Lưu vào yêu thích
                 </button>
-                <button class="cta-button" id="copy-itinerary-btn" style="width: 100%; margin-top: 10px; background-color: #17a2b8;">
+                <button class="cta-button" id="copy-itinerary-btn"
+                    style="width: 100%; margin-top: 10px; background-color: #17a2b8;">
                     <i class="fas fa-copy"></i> Tùy chỉnh (Sao chép)
                 </button>
             </div>
 
             <div class="comments-box">
-                <h4>Bình luận (<span id="comment-count">0</span>)</h4>
-                
-                <form id="comment-form">
-                    <textarea id="comment-content" placeholder="Viết bình luận của bạn..." required></textarea>
-                    <button type="submit">Gửi bình luận</button>
+                <h4>Đánh giá & Nhận xét (<span id="review-count">0</span>)</h4>
+
+                <form id="review-form">
+                    <div class="form-group">
+                        <label>Đánh giá của bạn:</label>
+                        <div class="star-rating">
+                            <input type="radio" id="star5" name="rating" value="5" checked /><label for="star5"><i
+                                    class="fas fa-star"></i></label>
+                            <input type="radio" id="star4" name="rating" value="4" /><label for="star4"><i
+                                    class="fas fa-star"></i></label>
+                            <input type="radio" id="star3" name="rating" value="3" /><label for="star3"><i
+                                    class="fas fa-star"></i></label>
+                            <input type="radio" id="star2" name="rating" value="2" /><label for="star2"><i
+                                    class="fas fa-star"></i></label>
+                            <input type="radio" id="star1" name="rating" value="1" /><label for="star1"><i
+                                    class="fas fa-star"></i></label>
+                        </div>
+                    </div>
+
+                    <textarea id="review-content" placeholder="Chia sẻ cảm nghĩ của bạn về lộ trình này..."
+                        required></textarea>
+                    <button type="submit" class="cta-button">Gửi Đánh giá</button>
                     <p id="detail-msg"></p>
                 </form>
-                
+
                 <hr>
-                
-                <div id="comments-list">
-                    </div>
+
+                <div id="reviews-list">
+                </div>
             </div>
         </div>
-        
+
     </div>
 
     <script src="itinerary_detail.js"></script>
 </body>
+
 </html>

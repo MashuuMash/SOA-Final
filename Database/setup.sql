@@ -82,11 +82,12 @@ CREATE TABLE saved_itineraries (
     UNIQUE(user_id, itinerary_id)
 );
 
-CREATE TABLE comments (
+CREATE TABLE reviews (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     itinerary_id INT NOT NULL,
-    content TEXT NOT NULL,
+    content TEXT, -- Nội dung review (có thể để trống nếu chỉ chấm sao)
+    rating INT NOT NULL DEFAULT 5 CHECK (rating >= 1 AND rating <= 5), -- Điểm số 1-5
     status ENUM('visible', 'hidden') DEFAULT 'visible',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
@@ -120,26 +121,24 @@ CREATE TABLE groups (
 CREATE TABLE reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
     reporter_id INT NOT NULL,
-
-    report_type ENUM('location', 'group', 'user', 'comment', 'itinerary') NOT NULL,
+    report_type ENUM('location', 'group', 'user', 'review', 'itinerary') NOT NULL, -- Đổi 'comment' thành 'review'
 
     location_id INT NULL,
     group_id INT NULL,
     reported_user_id INT NULL,
-    reported_comment_id INT NULL,
-    itinerary_id INT NULL, -- MỚI: cho báo cáo lộ trình
+    reported_review_id INT NULL, -- Đổi tên cột này
+    itinerary_id INT NULL,
 
     reason TEXT NOT NULL,
     status ENUM('new', 'resolved', 'ignored') DEFAULT 'new',
-
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (reporter_id) REFERENCES users(id),
     FOREIGN KEY (location_id) REFERENCES locations(id),
     FOREIGN KEY (group_id) REFERENCES groups(id),
     FOREIGN KEY (reported_user_id) REFERENCES users(id),
-    FOREIGN KEY (reported_comment_id) REFERENCES comments(id) ON DELETE SET NULL,
-    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE -- MỚI
+    FOREIGN KEY (reported_review_id) REFERENCES reviews(id) ON DELETE SET NULL,
+    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE
 );
 
 CREATE TABLE group_members (
@@ -199,3 +198,13 @@ CREATE TABLE group_messages (
     FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id)  REFERENCES users(id)   ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE password_resets (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    token VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,  -- SỬA: Đổi TIMESTAMP thành DATETIME
+    INDEX idx_email (email),
+    INDEX idx_token (token)
+);
