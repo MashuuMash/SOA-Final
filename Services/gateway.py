@@ -243,6 +243,39 @@ def bff_get_public_itineraries(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
+@gateway.post("/bff/find-location-db")
+def bff_find_location_db(
+    query: str = Form(...),
+    category: Optional[str] = Form(None),
+    max_cost: Optional[float] = Form(None),
+    max_duration: Optional[float] = Form(None),
+    current_user: dict = Depends(get_current_user)
+):
+    print(f"Gateway: User '{current_user['username']}' đang tìm CSDL: {query}")
+    
+    # Đóng gói dữ liệu để gửi sang Itinerary Service
+    payload = { "query": query }
+    
+    if category: 
+        payload["category"] = category
+    if max_cost is not None: 
+        payload["max_cost"] = max_cost
+    if max_duration is not None: 
+        payload["max_duration"] = max_duration
+
+    try:
+        # Gọi sang Itinerary Service (đã có endpoint này ở itinerary_service.py)
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/find-location-db", data=payload)
+        
+        if res.status_code != 200:
+            # Nếu Service trả về lỗi, Gateway ném lỗi đó về Frontend
+            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+            
+        return res.json()
+        
+    except requests.ConnectionError:
+        raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
+    
 @gateway.post("/bff/find-location-api")
 def bff_find_location_api(
     query: str = Form(...),
@@ -580,7 +613,7 @@ def bff_get_pending_comment_reports(current_user: dict = Depends(get_moderator_u
 
 @gateway.post("/bff/admin/review-comment", dependencies=[Depends(get_moderator_user)])
 def bff_review_comment(
-    payload: ReviewCommentPayload,
+    payload: ReviewReviewPayload,
     current_user: dict = Depends(get_moderator_user)
 ):
     print(f"Gateway: Moderator '{current_user['username']}' đang xử lý báo cáo: {payload.report_id}")
