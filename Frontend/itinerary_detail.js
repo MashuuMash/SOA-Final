@@ -487,6 +487,21 @@ function handleCopyItinerary() {
         return;
     }
 
+    // [MỚI] Gọi API để báo cáo hành động Copy (Cộng điểm cho tác giả)
+    // Chúng ta gọi ngầm (không cần await để chặn UI) hoặc await nhanh
+    try {
+        fetch("http://127.0.0.1:8000/bff/track-copy", {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ itinerary_id: currentItineraryId })
+        }).then(res => console.log("Đã ghi nhận copy point"));
+    } catch (e) {
+        console.log("Lỗi track copy", e);
+    }
+    
     const dataToCopy = {
         name: currentItineraryData.info.name + " (Bản sao)",
         description: currentItineraryData.info.description,

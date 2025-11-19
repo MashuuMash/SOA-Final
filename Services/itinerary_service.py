@@ -175,6 +175,9 @@ class ReviewReviewRequest(BaseModel):
     report_id: int
     review_id: int
     action: str
+
+class TrackCopyRequest(BaseModel):
+    itinerary_id: int
     
 # --- Khởi tạo Service ---
 itinerary_app = FastAPI(title="Itinerary Service")
@@ -324,19 +327,23 @@ def create_itinerary(request: CreateItineraryRequest):
         cursor.close()
         conn.close()
 
-# --- ENDPOINT 3: Get Public Itineraries ---
+# File: SOA-Final/Services/itinerary_service.py
+
+# ... (các import và code phía trên giữ nguyên)
+
+# === ENDPOINT 3: Get Public Itineraries ===
 @itinerary_app.post("/itinerary/get-public")
 def get_public_itineraries(
     query: Optional[str] = Form(None),
-    duration: Optional[str] = Form(None),  # Nhận string rồi convert
-    budget: Optional[str] = Form(None),    # Nhận string rồi convert  
+    duration: Optional[str] = Form(None),
+    budget: Optional[str] = Form(None),
     page: int = Form(1)
 ):
-    # Convert string to float nếu có giá trị
-    duration_float = float(duration) if duration and duration != "None" else None
-    budget_float = float(budget) if budget and budget != "None" else None
+    # 1. Xử lý dữ liệu đầu vào: Chuyển "null", "undefined", rỗng thành None
+    duration_float = float(duration) if duration and duration not in ["None", "null", "undefined", ""] else None
+    budget_float = float(budget) if budget and budget not in ["None", "null", "undefined", ""] else None
     
-    print(f"ItineraryService: query={query}, duration={duration_float}, budget={budget_float}, page={page}")
+    print(f"ItineraryService: query='{query}', duration={duration_float}, budget={budget_float}, page={page}")
     
     conn = get_db_connection()
     if conn is None:
@@ -346,8 +353,11 @@ def get_public_itineraries(
     limit = 5 
     offset = (page - 1) * limit
     
+    # Chuẩn bị mẫu tìm kiếm
+    search_pattern = f"%{query}%" if query else None
+    
     try:
-        # --- SỬA Ở ĐÂY: Đổi 'reviews' thành 'ratings' và bỏ điều kiện status ---
+        # --- QUERY CHÍNH (Đã XÓA loc.address) ---
         base_query = """
             SELECT 
                 i.id, i.name, i.description, 
@@ -360,47 +370,70 @@ def get_public_itineraries(
             JOIN users u ON i.user_id = u.id
             LEFT JOIN ratings r ON i.id = r.itinerary_id 
             WHERE i.is_public = 1
-                AND (%s IS NULL OR i.name LIKE %s)
-                AND (%s IS NULL OR i.total_duration_hours <= %s)
-                AND (%s IS NULL OR i.total_budget <= %s)
+                AND (
+                    (%s IS NULL) OR                 -- 1. query
+                    (i.name LIKE %s) OR             -- 2. search_pattern
+                    (EXISTS (
+                        SELECT 1 
+                        FROM itinerary_locations il
+                        JOIN locations loc ON il.location_id = loc.id
+                        WHERE il.itinerary_id = i.id 
+                          AND (loc.name LIKE %s)    -- 3. search_pattern (CHỈ TÌM THEO TÊN)
+                    ))
+                )
+                AND (%s IS NULL OR i.total_duration_hours <= %s) -- 4, 5. duration
+                AND (%s IS NULL OR i.total_budget <= %s)         -- 6, 7. budget
             GROUP BY i.id, i.name, i.description, i.total_budget, i.total_duration_hours, u.fullname, u.username
             ORDER BY i.created_at DESC 
-            LIMIT %s OFFSET %s
+            LIMIT %s OFFSET %s                                   -- 8, 9. paging
         """
         
-        # Chuẩn bị parameters
+        # Danh sách tham số (Đúng 9 tham số)
         params = [
-            query, f"%{query}%" if query else None,  # For name search
-            duration_float, duration_float,          # For duration filter (Dùng biến đã convert)
-            budget_float, budget_float,              # For budget filter (Dùng biến đã convert)
-            limit, offset                            # For pagination
+            query,                 
+            search_pattern,        
+            search_pattern,        
+            duration_float, duration_float, 
+            budget_float, budget_float,     
+            limit, offset                   
         ]
-        
-        print(f"Executing query with params: {params}")  # Debug
         
         cursor.execute(base_query, tuple(params))
         itineraries = cursor.fetchall()
         
-        # Count query (Không cần sửa vì không join ratings)
+        # --- QUERY ĐẾM TỔNG (Cũng XÓA loc.address) ---
         count_query = """
             SELECT COUNT(*) as total 
             FROM itineraries i 
             WHERE i.is_public = 1
-                AND (%s IS NULL OR i.name LIKE %s)
+                AND (
+                    (%s IS NULL) OR 
+                    (i.name LIKE %s) OR 
+                    (EXISTS (
+                        SELECT 1 
+                        FROM itinerary_locations il
+                        JOIN locations loc ON il.location_id = loc.id
+                        WHERE il.itinerary_id = i.id 
+                          AND (loc.name LIKE %s) -- CHỈ TÌM THEO TÊN
+                    ))
+                )
                 AND (%s IS NULL OR i.total_duration_hours <= %s)
                 AND (%s IS NULL OR i.total_budget <= %s)
         """
+        
+        # Danh sách tham số đếm (Đúng 7 tham số)
         count_params = [
-            query, f"%{query}%" if query else None,
+            query, 
+            search_pattern, 
+            search_pattern, 
             duration_float, duration_float,
             budget_float, budget_float
         ]
         
         cursor.execute(count_query, tuple(count_params))
-        total_items = cursor.fetchone()['total']
+        total_res = cursor.fetchone()
+        total_items = total_res['total'] if total_res else 0
         total_pages = (total_items + limit - 1) // limit
-
-        print(f"Found {len(itineraries)} itineraries, total pages: {total_pages}")
 
         return JSONResponse(content={
             "itineraries": json.loads(json.dumps(itineraries, default=json_converter)),
@@ -409,11 +442,12 @@ def get_public_itineraries(
         })
         
     except mysql.connector.Error as err:
-        print(f"Lỗi truy vấn: {err}")
-        raise HTTPException(status_code=500, detail=f"Lỗi truy vấn CSDL: {err}")
+        print(f"Lỗi truy vấn SQL: {err}") # Xem log này nếu còn lỗi
+        raise HTTPException(status_code=500, detail=f"Lỗi truy vấn CSDL: {str(err)}")
     finally:
         cursor.close()
         conn.close()
+
         
 # --- (MỚI) ENDPOINT 4.A: CHỈ TÌM TRONG CSDL ---
 @itinerary_app.post("/itinerary/find-location-db")
@@ -669,6 +703,15 @@ def save_favorite(request: SaveFavoriteRequest):
             ON DUPLICATE KEY UPDATE user_id=user_id
         """ 
         cursor.execute(query, (request.user_id, request.itinerary_id))
+        cursor.execute("SELECT user_id FROM itineraries WHERE id = %s", (request.itinerary_id,))
+        owner_res = cursor.fetchone()
+        if owner_res:
+            # Nếu cursor không phải dictionary=True thì owner_res là tuple (id,)
+            # Kiểm tra kiểu dữ liệu để lấy id cho đúng
+            owner_id = owner_res['user_id'] if isinstance(owner_res, dict) else owner_res[0]
+            
+            if owner_id != request.user_id: # Không cộng điểm nếu tự save bài mình
+                cursor.execute("UPDATE users SET contribution_points = contribution_points + 1 WHERE id = %s", (owner_id,))
         conn.commit()
         return {"status": "success", "message": "Đã lưu vào yêu thích."}
     except mysql.connector.Error as err:
@@ -1010,6 +1053,18 @@ def post_review(
                     saved_image_urls
                 )
 
+        cursor.execute("UPDATE users SET contribution_points = contribution_points + 2 WHERE id = %s", (user_id,))
+
+        # [MỚI] Nếu đánh giá 5 sao -> Cộng 5 điểm cho CHỦ LỘ TRÌNH (Owner)
+        if rating == 5:
+            # Lấy ID chủ sở hữu
+            cursor.execute("SELECT user_id FROM itineraries WHERE id = %s", (itinerary_id,))
+            owner_res = cursor.fetchone()
+            if owner_res:
+                owner_id = owner_res['user_id']
+                # Tránh cộng điểm nếu tự review 5 sao cho mình (nếu chưa chặn ở trên)
+                if owner_id != user_id:
+                    cursor.execute("UPDATE users SET contribution_points = contribution_points + 5 WHERE id = %s", (owner_id,))
         conn.commit()
         return {"status": "success", "message": "Đã gửi đánh giá kèm ảnh."}
         
@@ -1327,123 +1382,6 @@ def review_itinerary_report(payload: dict, admin_id: int = Query(...)):
         cursor.close()
         conn.close()
 
-# === API 32: Process All Reports - Tổng hợp tất cả báo cáo ===
-@itinerary_app.post("/itinerary/get-public")
-def get_public_itineraries(
-    query: Optional[str] = Form(None),
-    duration: Optional[str] = Form(None),  # Nhận string rồi convert
-    budget: Optional[str] = Form(None),    # Nhận string rồi convert  
-    page: int = Form(1)
-):
-    # Convert string to float nếu có giá trị
-    duration_float = float(duration) if duration and duration != "None" else None
-    budget_float = float(budget) if budget and budget != "None" else None
-    
-    print(f"ItineraryService: query={query}, duration={duration_float}, budget={budget_float}, page={page}")
-    
-    conn = get_db_connection()
-    if conn is None:
-        raise HTTPException(status_code=503, detail="Không thể kết nối CSDL.")
-    cursor = conn.cursor(dictionary=True)
-    
-    limit = 5 
-    offset = (page - 1) * limit
-    
-    # Chuẩn bị giá trị tìm kiếm
-    search_pattern = f"%{query}%" if query else None
-    
-    try:
-        # --- ĐÃ SỬA: Thêm điều kiện OR loc.address LIKE %s trong EXISTS subquery ---
-        base_query = """
-            SELECT 
-                i.id, i.name, i.description, 
-                i.total_budget, i.total_duration_hours,
-                u.fullname AS author_name,
-                u.username AS author_username,
-                COALESCE(AVG(r.rating_stars), 0) AS avg_rating,
-                COUNT(r.id) AS review_count
-            FROM itineraries i
-            JOIN users u ON i.user_id = u.id
-            LEFT JOIN ratings r ON i.id = r.itinerary_id 
-            WHERE i.is_public = 1
-                AND (
-                    (%s IS NULL) OR             -- Điều kiện 0: Nếu không có query
-                    (i.name LIKE %s) OR         -- Điều kiện 1: Khớp Tên Lộ trình
-                    (EXISTS (                    -- Điều kiện 2: Khớp Tên ĐỊA ĐIỂM HOẶC ĐỊA CHỈ
-                        SELECT 1 
-                        FROM itinerary_locations il
-                        JOIN locations loc ON il.location_id = loc.id
-                        WHERE il.itinerary_id = i.id 
-                          AND (loc.name LIKE %s OR loc.address LIKE %s) -- <--- ĐÃ THÊM OR loc.address LIKE %s
-                    ))
-                )
-                AND (%s IS NULL OR i.total_duration_hours <= %s)
-                AND (%s IS NULL OR i.total_budget <= %s)
-            GROUP BY i.id, i.name, i.description, i.total_budget, i.total_duration_hours, u.fullname, u.username
-            ORDER BY i.created_at DESC 
-            LIMIT %s OFFSET %s
-        """
-        
-        # Chuẩn bị parameters (Lưu ý: search_pattern được dùng 3 lần cho tên lộ trình, tên địa điểm, và địa chỉ)
-        params = [
-            query,                 # Cho điều kiện 0: (%s IS NULL)
-            search_pattern,        # Cho điều kiện 1: (i.name LIKE %s)
-            search_pattern,        # Cho điều kiện 2a: (loc.name LIKE %s)
-            search_pattern,        # Cho điều kiện 2b: (loc.address LIKE %s)
-            duration_float, duration_float,
-            budget_float, budget_float,
-            limit, offset
-        ]
-        
-        # Count query cũng đã được sửa tương tự
-        count_query = """
-            SELECT COUNT(*) as total 
-            FROM itineraries i 
-            WHERE i.is_public = 1
-                AND (
-                    (%s IS NULL) OR 
-                    (i.name LIKE %s) OR 
-                    (EXISTS (
-                        SELECT 1 
-                        FROM itinerary_locations il
-                        JOIN locations loc ON il.location_id = loc.id
-                        WHERE il.itinerary_id = i.id 
-                          AND (loc.name LIKE %s OR loc.address LIKE %s)
-                    ))
-                )
-                AND (%s IS NULL OR i.total_duration_hours <= %s)
-                AND (%s IS NULL OR i.total_budget <= %s)
-        """
-        count_params = [
-            query, 
-            search_pattern, 
-            search_pattern,
-            search_pattern, 
-            duration_float, duration_float,
-            budget_float, budget_float
-        ]
-        
-        
-        cursor.execute(base_query, tuple(params))
-        itineraries = cursor.fetchall()
-        
-        cursor.execute(count_query, tuple(count_params))
-        total_items = cursor.fetchone()['total']
-        total_pages = (total_items + limit - 1) // limit
-
-        return JSONResponse(content={
-            "itineraries": json.loads(json.dumps(itineraries, default=json_converter)),
-            "total_pages": total_pages,
-            "current_page": page
-        })
-        
-    except mysql.connector.Error as err:
-        print(f"Lỗi truy vấn: {err}")
-        raise HTTPException(status_code=500, detail=f"Lỗi truy vấn CSDL: {err}")
-    finally:
-        cursor.close()
-        conn.close()
-        
 # === API 33: Tạo báo cáo (Endpoint chung cho mọi loại report) ===
 @itinerary_app.post("/itinerary/reports/create")
 def create_report(payload: ReportPayload, reporter_id: int = Query(...)):
@@ -1486,6 +1424,32 @@ def create_report(payload: ReportPayload, reporter_id: int = Query(...)):
     except mysql.connector.Error as err:
         conn.rollback()
         raise HTTPException(status_code=500, detail=f"Lỗi CSDL: {err}")
+    finally:
+        cursor.close()
+        conn.close()
+
+@itinerary_app.post("/itinerary/track-copy")
+def track_itinerary_copy(request: TrackCopyRequest):
+    conn = get_db_connection()
+    if conn is None: raise HTTPException(status_code=503, detail="Lỗi kết nối CSDL.")
+    cursor = conn.cursor(dictionary=True)
+    try:
+        # Lấy chủ sở hữu
+        cursor.execute("SELECT user_id FROM itineraries WHERE id = %s", (request.itinerary_id,))
+        owner = cursor.fetchone()
+        
+        if owner:
+            # Cộng 5 điểm cho chủ lộ trình gốc
+            cursor.execute("UPDATE users SET contribution_points = contribution_points + 5 WHERE id = %s", (owner['user_id'],))
+            conn.commit()
+            return {"status": "success", "message": "Đã ghi nhận lượt copy."}
+        else:
+             raise HTTPException(status_code=404, detail="Lộ trình không tồn tại.")
+    except mysql.connector.Error as err:
+        conn.rollback()
+        print(f"Lỗi track copy: {err}")
+        # Không return lỗi 500 để tránh làm gián đoạn trải nghiệm người dùng ở frontend
+        return {"status": "error", "detail": str(err)}
     finally:
         cursor.close()
         conn.close()

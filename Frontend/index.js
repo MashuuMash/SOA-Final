@@ -129,7 +129,7 @@ function setupAvatarDropdown(role) {
     });
 }
 
-// === LOGIC API ===
+// File: SOA-Final/Frontend/index.js
 
 async function loadPublicItineraries() {
     const container = document.querySelector(".main-content");
@@ -137,32 +137,28 @@ async function loadPublicItineraries() {
 
     const formData = new FormData();
 
-    // (SỬA) Kiểm tra 'is not null'
-    if (currentQuery) {
-        formData.append("query", currentQuery);
-    }
-    if (currentDuration !== null) {
-        formData.append("duration", currentDuration);
-    }
-    if (currentBudget !== null) {
-        formData.append("budget", currentBudget);
-    }
-
+    // Chỉ append nếu có giá trị
+    if (currentQuery) formData.append("query", currentQuery);
+    if (currentDuration) formData.append("duration", currentDuration);
+    if (currentBudget) formData.append("budget", currentBudget);
+    
     formData.append("page", currentPage);
 
     try {
+        // Gọi vào Gateway (Port 8000) bằng method POST
         const res = await fetch("http://127.0.0.1:8000/bff/get-public-itineraries", {
-            method: "POST",
+            method: "POST", 
             headers: { 'Authorization': `Bearer ${token}` },
             body: formData
         });
 
         if (res.ok) {
             const data = await res.json();
+            
             let title = "Khám phá lộ trình từ cộng đồng";
             if (currentQuery) {
                 title = `Kết quả tìm kiếm cho: "${currentQuery}"`;
-            } else if (currentBudget !== null || currentDuration !== null) { // (SỬA) Kiểm tra not null
+            } else if (currentBudget || currentDuration) {
                 title = "Kết quả lọc";
             }
 
@@ -173,9 +169,10 @@ async function loadPublicItineraries() {
             handleAutoLogout();
         } else {
             const err = await res.json();
-            throw new Error(err.detail);
+            throw new Error(err.detail || "Lỗi tải dữ liệu");
         }
     } catch (error) {
+        console.error("Lỗi frontend:", error);
         container.innerHTML = `<p class="error-msg">Lỗi tải lộ trình: ${error.message}</p>`;
     }
 }

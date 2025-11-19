@@ -82,6 +82,9 @@ class GroupActionPayload(BaseModel):
 class SendGroupMessagePayload(BaseModel):
     message: str
 
+class TrackCopyPayload(BaseModel):
+    itinerary_id: int
+
 # --- Khởi tạo và Dịch vụ ---
 gateway = FastAPI(title="API Gateway (BFF)")
 
@@ -192,33 +195,32 @@ async def bff_create_itinerary(
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
 
-# --- API Tìm kiếm Địa điểm ---
-@gateway.post("/bff/get-public-itineraries")
+@gateway.post("/bff/get-public-itineraries") # Bắt buộc là POST
 def bff_get_public_itineraries(
     query: Optional[str] = Form(None),
-    duration: Optional[float] = Form(None),
-    budget: Optional[float] = Form(None),
+    duration: Optional[str] = Form(None),
+    budget: Optional[str] = Form(None),
     page: int = Form(1),
     current_user: dict = Depends(get_current_user)
 ):
-
+    # Đóng gói payload để gửi sang Itinerary Service
+    # Lưu ý: Không cần convert float ở đây, để Service xử lý
     payload = {
-        "page": page 
+        "page": page,
+        "query": query if query else "",
+        "duration": duration if duration else "",
+        "budget": budget if budget else ""
     }
-    
-    if query: 
-        payload['query'] = query
-    if duration is not None: 
-        payload['duration'] = duration
-    if budget is not None: 
-        payload['budget'] = budget
 
     try:
-        # Gửi đầy đủ payload sang Itinerary Service
+        # Gửi POST sang Itinerary Service
         res = requests.post(f"{ITINERARY_SERVICE}/itinerary/get-public", data=payload)
         
         if res.status_code != 200:
-            raise HTTPException(status_code=res.status_code, detail=res.json().get("detail"))
+            # Trả về lỗi chi tiết từ Service nếu có
+            error_detail = res.json().get("detail", "Lỗi không xác định từ Itinerary Service")
+            raise HTTPException(status_code=res.status_code, detail=error_detail)
+            
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Itinerary service (8004) không hoạt động.")
@@ -798,3 +800,16 @@ def bff_reset_password(
         return res.json()
     except requests.ConnectionError:
         raise HTTPException(status_code=503, detail="Auth service không phản hồi.")
+    
+@gateway.post("/bff/track-copy")
+def bff_track_copy(
+    payload: TrackCopyPayload,
+    current_user: dict = Depends(get_current_user) # Yêu cầu đăng nhập mới được copy & tính điểm
+):
+    try:
+        # Gọi sang Itinerary Service
+        res = requests.post(f"{ITINERARY_SERVICE}/itinerary/track-copy", json=payload.model_dump())
+        return res.json()
+    except requests.ConnectionError:
+        # Nếu lỗi connection thì bỏ qua, không chặn user copy
+        return {"status": "ignored", "detail": "Service unavailable"}

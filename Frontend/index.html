@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trang chủ - Pocket Journey</title>
+    <title>Homepage - Pocket Journey</title>
     <link rel="stylesheet" href="style.css">
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
@@ -14,9 +14,9 @@
         <div class="nav-left">
             <h1 class="logo-text logo-text-nav">Pocket Trip</h1>
             <ul class="nav-links">
-                <li><a href="index.html" class="active">Trang chủ</a></li>
-                <li><a href="create_itinerary.html">Tạo lộ trình</a></li>
-                <li><a href="groups.html">Tìm bạn đồng hành</a></li>
+                <li><a href="index.html" class="active">Homepage</a></li>
+                <li><a href="create_itinerary.html">Create Itinerary</a></li>
+                <li><a href="groups.html">Find Companion</a></li>
             </ul>
         </div>
         <div class="nav-right">
@@ -25,10 +25,10 @@
                 
                 <div class="nav-dropdown" id="nav-dropdown-menu">
                     <a href="profile.html" class="dropdown-item">
-                        <i class="fas fa-user"></i> Trang cá nhân
+                        <i class="fas fa-user"></i> Profile
                     </a>
                     <button id="logout-btn" class="dropdown-item">
-                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                        <i class="fas fa-sign-out-alt"></i> Log out
                     </button>
                 </div>
             </div>
@@ -37,37 +37,37 @@
 
     <div class="main-container">
         <section class="suggestion-hero">
-            <h2>Tìm kiếm & Lọc Lộ Trình</h2>
+            <h2>Find Itinerary</h2>
             
             <form id="filter-form" class="suggestion-form">
                 
                 <div class="form-group">
-                    <label for="search-query-input">Tên lộ trình hoặc Địa điểm (Yêu cầu 1)</label>
-                    <input type="text" id="search-query-input" placeholder="Ví dụ: Dinh Độc Lập..." 
+                    <label for="search-query-input">Itinerary or Location name</label>
+                    <input type="text" id="search-query-input" placeholder="Ex: Dinh Độc Lập..." 
                            style="padding: 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem;">
                 </div>
 
                 <div class="form-group">
-                    <label for="duration">Thời gian rảnh (Tối đa)</label>
+                    <label for="duration">Duration (Maximum)</label>
                     <select id="duration" name="duration">
-                        <option value="">Bất kỳ</option> <option value="4">4 giờ (nửa ngày)</option>
-                        <option value="8">8 giờ (một ngày)</option>
-                        <option value="2">2 giờ (ngắn)</option>
+                        <option value="">Any</option> <option value="4">4 hours </option>
+                        <option value="8">8 hours </option>
+                        <option value="2">2 hours </option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="budget">Ngân sách (Tối đa)</label>
+                    <label for="budget">Budget (Maximum)</label>
                     <input type="number" id="budget" name="budget" placeholder="Ví dụ: 200000" step="50000">
                 </div>
                 
-                <button type="submit" class="cta-button">Lọc & Tìm kiếm</button>
+                <button type="submit" class="cta-button">Find</button>
             </form>
         </section>
 
         <div class="dashboard-container">
             
             <div class="main-content">
-                <h3>Khám phá lộ trình từ cộng đồng (UC06)</h3>
+                <h3>Explore community itinerary</h3>
                 
                 <article class="itinerary-card">
                     <h4>Một ngày dạo quanh Quận 1</h4>
@@ -92,14 +92,14 @@
 
             <aside class="sidebar">
                 <div class="sidebar-widget">
-                    <h4>Lộ trình đã lưu của tôi (UC07)</h4>
+                    <h4>My itinerary</h4>
                     <ul class="widget-list" id="saved-itineraries-widget-list">
-                        <li>Đang tải...</li>
+                        <li>Loading...</li>
                     </ul>
-                    <a href="saved_itineraries.html" class="widget-see-all">Xem tất cả...</a>
+                    <a href="saved_itineraries.html" class="widget-see-all">See all...</a>
                 </div>
                 <div class="sidebar-widget">
-                    <h4>Tìm bạn đồng hành (UC08)</h4>
+                    <h4>Find Companion</h4>
                     <ul class="widget-list" id="companion-widget-list"> <li>
                             <a href="#">[Đang mở] Nhóm đi Vũng Tàu cuối tuần</a>
                             <span class="group-meta">Chủ nhóm: Lê Văn C</span>
@@ -109,7 +109,7 @@
                             <span class="group-meta">Chủ nhóm: Trần Thị B</span>
                         </li>
                     </ul>
-                    <a href="groups.html" class="widget-see-all">Xem tất cả...</a> </div>
+                    <a href="groups.html" class="widget-see-all">See all...</a> </div>
                 </div>
             </aside>
 
