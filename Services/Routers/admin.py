@@ -6,7 +6,7 @@ from Services.models import (
     ReviewLocationReportPayload, ReviewEditSuggestionPayload, UpdateRolePayload
 )
 
-router = APIRouter(prefix="/bff/admin", tags=["Admin"])
+router = APIRouter(prefix="/bff/admin", tags=["Moderator"])
 
 ITINERARY_SERVICE = "http://127.0.0.1:8004"
 AUTH_SERVICE = "http://127.0.0.1:8001"

@@ -195,7 +195,7 @@ USE travel_db;
 -- ==================================================
 -- Password mặc định cho tất cả là '123456' (đã hash SHA256)
 INSERT INTO users (username, email, password_hash, fullname, role, avatar_url, about_me, phone, is_email_visible, is_phone_visible) VALUES 
-('admin_user', 'admin@pockettrip.com', SHA2('123456', 256), 'Admin Quản Trị', 'Moderator', 'https://i.pravatar.cc/150?img=1', 'Quản trị viên hệ thống.', '0909000001', TRUE, FALSE),
+('moderator_user', 'moderator@pockettrip.com', SHA2('123456', 256), 'Quản Trị viên', 'Moderator', 'https://i.pravatar.cc/150?img=1', 'Quản trị viên hệ thống.', '0909000001', TRUE, FALSE),
 ('contributor_hn', 'hanoi_expert@pockettrip.com', SHA2('123456', 256), 'Thổ Địa Hà Nội', 'Contributor', 'https://i.pravatar.cc/150?img=3', 'Yêu Hà Nội, thích phở và cà phê trứng.', '0909000002', TRUE, TRUE),
 ('contributor_sg', 'saigon_vibes@pockettrip.com', SHA2('123456', 256), 'Sài Gòn Vi Vu', 'Contributor', 'https://i.pravatar.cc/150?img=4', 'Chuyên review các quán ăn đường phố Sài Gòn.', '0909000003', TRUE, FALSE),
 ('traveler_an', 'an.nguyen@gmail.com', SHA2('123456', 256), 'Nguyễn Văn An', 'Traveler', 'https://i.pravatar.cc/150?img=8', 'Thích đi du lịch bụi.', '0912345678', FALSE, FALSE),

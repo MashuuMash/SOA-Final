@@ -1453,3 +1453,189 @@ def track_itinerary_copy(request: TrackCopyRequest):
     finally:
         cursor.close()
         conn.close()
+
+# ==============================================================
+# PHẦN BỔ SUNG CHO ADMIN (REPORTS) - Dán vào cuối file itinerary_service.py
+# ==============================================================
+
+# 1. LẤY TẤT CẢ BÁO CÁO (Cho tab "Tất cả báo cáo")
+@itinerary_app.get("/itinerary/admin/all-reports")
+def get_all_reports(admin_id: int = Query(...)):
+    conn = get_db_connection()
+    if conn is None: raise HTTPException(503, detail="Lỗi kết nối CSDL.")
+    cursor = conn.cursor(dictionary=True)
+    try:
+        # Query này lấy thông tin từ nhiều bảng để hiển thị tên đối tượng bị báo cáo
+        query = """
+            SELECT 
+                r.id AS report_id,
+                r.report_type,
+                r.reason,
+                r.created_at,
+                u.username AS reporter_username,
+                CASE 
+                    WHEN r.report_type = 'group' THEN g.group_name
+                    WHEN r.report_type = 'itinerary' THEN i.name
+                    WHEN r.report_type = 'rating' THEN CONCAT(SUBSTRING(rt.review_text, 1, 30), '...')
+                    WHEN r.report_type = 'user' THEN u2.username
+                    WHEN r.report_type = 'location' THEN l.name
+                    ELSE 'N/A'
+                END AS target_name
+            FROM reports r
+            JOIN users u ON r.reporter_id = u.id
+            LEFT JOIN groups g ON r.group_id = g.id
+            LEFT JOIN itineraries i ON r.itinerary_id = i.id
+            LEFT JOIN ratings rt ON r.reported_rating_id = rt.id
+            LEFT JOIN users u2 ON r.reported_user_id = u2.id
+            LEFT JOIN locations l ON r.location_id = l.id
+            WHERE r.status = 'new'
+            ORDER BY r.created_at DESC
+        """
+        cursor.execute(query)
+        reports = cursor.fetchall()
+        return JSONResponse(content=json.loads(json.dumps(reports, default=json_converter)))
+    finally:
+        cursor.close()
+        conn.close()
+
+# 2. LẤY BÁO CÁO NHÓM
+@itinerary_app.get("/itinerary/admin/pending-group-reports")
+def get_pending_group_reports(admin_id: int = Query(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        query = """
+            SELECT 
+                r.id AS report_id, r.report_type, r.reason, r.group_id,
+                g.group_name,
+                u_reported.username AS reported_username, -- Nếu là báo cáo user trong nhóm
+                u.username AS reporter_username
+            FROM reports r
+            JOIN users u ON r.reporter_id = u.id
+            LEFT JOIN groups g ON r.group_id = g.id
+            LEFT JOIN users u_reported ON r.reported_user_id = u_reported.id
+            WHERE r.report_type IN ('group', 'user') AND r.status = 'new'
+        """
+        cursor.execute(query)
+        return JSONResponse(content=json.loads(json.dumps(cursor.fetchall(), default=json_converter)))
+    finally:
+        cursor.close()
+        conn.close()
+
+# 3. XỬ LÝ BÁO CÁO NHÓM
+@itinerary_app.post("/itinerary/admin/review-group-report")
+def review_group_report(payload: ReviewGroupReportPayload, admin_id: int = Query(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        conn.start_transaction()
+        # Đánh dấu báo cáo đã xử lý
+        cursor.execute("UPDATE reports SET status = 'resolved' WHERE id = %s", (payload.report_id,))
+        
+        msg = "Đã bỏ qua báo cáo."
+        if payload.action == 'suspend':
+            cursor.execute("UPDATE groups SET status = 'suspended' WHERE id = %s", (payload.group_id,))
+            msg = "Đã treo nhóm vi phạm."
+            
+        conn.commit()
+        return {"status": "success", "message": msg}
+    except mysql.connector.Error as err:
+        conn.rollback()
+        raise HTTPException(500, detail=str(err))
+    finally:
+        cursor.close()
+        conn.close()
+
+# 4. LẤY BÁO CÁO BÌNH LUẬN (RATING)
+@itinerary_app.get("/itinerary/admin/pending-comments")
+def get_pending_comment_reports(admin_id: int = Query(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        query = """
+            SELECT 
+                r.id AS report_id, r.reason,
+                rt.id AS reported_comment_id, -- Mapping với frontend
+                rt.review_text AS comment_content,
+                u.username AS reporter_username
+            FROM reports r
+            JOIN ratings rt ON r.reported_rating_id = rt.id
+            JOIN users u ON r.reporter_id = u.id
+            WHERE r.report_type = 'rating' AND r.status = 'new'
+        """
+        cursor.execute(query)
+        return JSONResponse(content=json.loads(json.dumps(cursor.fetchall(), default=json_converter)))
+    finally:
+        cursor.close()
+        conn.close()
+
+# 5. XỬ LÝ BÁO CÁO BÌNH LUẬN
+@itinerary_app.post("/itinerary/admin/review-comment")
+def review_comment(payload: ReviewReviewRequest, admin_id: int = Query(...)):
+    # Lưu ý: Sử dụng ReviewReviewRequest đã định nghĩa ở trên
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        conn.start_transaction()
+        cursor.execute("UPDATE reports SET status = 'resolved' WHERE id = %s", (payload.report_id,))
+        
+        msg = "Đã bỏ qua."
+        if payload.action == 'hide':
+            # Xóa nội dung review vi phạm
+            cursor.execute("UPDATE ratings SET review_text = '[Nội dung bị ẩn do vi phạm]' WHERE id = %s", (payload.review_id,))
+            msg = "Đã ẩn nội dung bình luận."
+
+        conn.commit()
+        return {"status": "success", "message": msg}
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(500, detail=str(e))
+    finally:
+        cursor.close()
+        conn.close()
+
+# 6. LẤY BÁO CÁO ĐỊA ĐIỂM
+@itinerary_app.get("/itinerary/admin/pending-location-reports")
+def get_pending_location_reports(admin_id: int = Query(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        query = """
+            SELECT 
+                r.id AS report_id, r.reason, r.location_id,
+                l.name AS location_name,
+                u.username AS reporter_username
+            FROM reports r
+            JOIN locations l ON r.location_id = l.id
+            JOIN users u ON r.reporter_id = u.id
+            WHERE r.report_type = 'location' AND r.status = 'new'
+        """
+        cursor.execute(query)
+        return JSONResponse(content=json.loads(json.dumps(cursor.fetchall(), default=json_converter)))
+    finally:
+        cursor.close()
+        conn.close()
+
+# 7. XỬ LÝ BÁO CÁO ĐỊA ĐIỂM
+@itinerary_app.post("/itinerary/admin/review-location-report")
+def review_location_report(payload: ReviewLocationReportPayload, admin_id: int = Query(...)):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        conn.start_transaction()
+        cursor.execute("UPDATE reports SET status = 'resolved' WHERE id = %s", (payload.report_id,))
+        
+        msg = "Đã bỏ qua."
+        if payload.action == 'hide':
+            # Đánh dấu địa điểm bị ẩn bằng cách thêm tiền tố vào tên (vì chưa có cột status cho địa điểm bị report)
+            cursor.execute("UPDATE locations SET name = CONCAT('[BỊ ẨN] ', name) WHERE id = %s", (payload.location_id,))
+            msg = "Đã ẩn địa điểm."
+
+        conn.commit()
+        return {"status": "success", "message": msg}
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(500, detail=str(e))
+    finally:
+        cursor.close()
+        conn.close()
