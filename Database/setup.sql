@@ -110,9 +110,10 @@ CREATE TABLE groups (
     group_name VARCHAR(255) NOT NULL,
     description TEXT,
     itinerary_id INT NULL,
-
     filter_min_age INT DEFAULT 18 CHECK (filter_min_age >= 16),
     filter_gender ENUM('any', 'male', 'female') DEFAULT 'any',
+    filter_interests TEXT NULL,
+    filter_languages VARCHAR(255) NULL,
 
     status ENUM('waiting', 'started', 'closed', 'suspended') DEFAULT 'waiting',
 
@@ -131,6 +132,9 @@ CREATE TABLE group_members (
     role ENUM('owner', 'member') NOT NULL DEFAULT 'member',
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
+    filter_min_age INT DEFAULT 18 CHECK (filter_min_age >= 16),
+    filter_gender ENUM('any', 'male', 'female') DEFAULT 'any',
+    
     FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
 
@@ -152,16 +156,16 @@ CREATE TABLE group_messages (
 );
 
 -- 10. Bảng REPORTS (Báo cáo user, group, itinerary và RATING)
+-- 10. Bảng REPORTS (Đã cập nhật thêm location_id và report_type 'location')
 CREATE TABLE reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
     reporter_id INT NOT NULL,
-    report_type ENUM('group', 'user', 'rating', 'itinerary') NOT NULL,
-
+    report_type ENUM('group', 'user', 'rating', 'itinerary', 'location') NOT NULL,
     group_id INT NULL,
     reported_user_id INT NULL,
     reported_rating_id INT NULL,
     itinerary_id INT NULL,
-
+    location_id INT NULL,
     reason TEXT NOT NULL,
     status ENUM('new', 'resolved', 'ignored') DEFAULT 'new',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -169,7 +173,8 @@ CREATE TABLE reports (
     FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (reported_rating_id) REFERENCES ratings(id) ON DELETE SET NULL,
     FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
-    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE
+    FOREIGN KEY (itinerary_id) REFERENCES itineraries(id) ON DELETE CASCADE,
+    FOREIGN KEY (location_id) REFERENCES locations(id) ON DELETE CASCADE
 );
 
 -- 11. Bảng PASSWORD_RESETS (Đã thêm theo yêu cầu)
